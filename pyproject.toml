@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pixellock"
+version = "0.1.0"
+description = "A deterministic image editing layer for probabilistic AI agents."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "Pillow>=10.1",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.0,<3",
+]
+dev = [
+    "mcp>=2.0,<3",
+    "pytest>=8.0",
+    "hypothesis>=6.100",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+pixellock = "pixellock.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pixellock"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+# Typer declares options as call expressions in parameter defaults.
+"src/pixellock/cli.py" = ["B008"]

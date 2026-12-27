@@ -1,0 +1,231 @@
+"""Command-line interface for PixelLock."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+import typer
+
+from .core import masks as mask_ops
+from .core.errors import PixelLockError
+from .core.image import load_image, save_png
+from .core.patch import ImagePatch
+from .core.verification import diff_image
+from .core.verification import verify as verify_images
+from .editor import lock_edit
+
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    help="PixelLock: change exactly what was asked for, preserve everything else.",
+)
+
+
+def _fail(message: object) -> typer.Exit:
+    typer.secho(f"error: {message}", fg=typer.colors.RED, err=True)
+    return typer.Exit(2)
+
+
+def _parse_bbox(text: str) -> tuple:
+    parts = text.split(",")
+    try:
+        if len(parts) != 4:
+            raise ValueError
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        raise _fail(f"--bbox must be x0,y0,x1,y1 (four integers), got {text!r}") from None
+
+
+def _build_mask(
+    shape: tuple, mask: Path | None, bbox: list[str] | None, threshold: int | None
+) -> np.ndarray | None:
+    parts = []
+    if mask is not None:
+        parts.append(mask_ops.load_mask(mask, shape=shape, threshold=threshold))
+    for text in bbox or []:
+        parts.append(mask_ops.from_bbox(shape, _parse_bbox(text)))
+    return mask_ops.union(*parts) if parts else None
+
+
+MaskOption = typer.Option(None, "--mask", "-m", help="Mask image: white is editable, black is locked.")
+BboxOption = typer.Option(None, "--bbox", help="Editable rectangle x0,y0,x1,y1. Repeatable.")
+ThresholdOption = typer.Option(
+    None, "--mask-threshold", help="Binarise a greyscale mask: pixels >= this value are editable."
+)
+
+
+@app.command()
+def lock(
+    original: Path = typer.Argument(..., help="The untouched source image."),
+    candidate: Path = typer.Argument(..., help="An edited version from any tool or model."),
+    output: Path = typer.Option(..., "--output", "-o", help="Where to write the locked PNG."),
+    mask: Path | None = MaskOption,
+    bbox: list[str] | None = BboxOption,
+    protect: Path | None = typer.Option(None, "--protect", help="Mask of pixels that must never change."),
+    mask_threshold: int | None = ThresholdOption,
+    feather: int = typer.Option(0, "--feather", help="Blend width in pixels, inside the mask only."),
+    match_color: bool = typer.Option(
+        False, "--match-color", help="Remove the candidate's colour drift before locking."
+    ),
+    min_change: int = typer.Option(
+        0,
+        "--min-change",
+        help="Keep only pixels changed by more than this many levels (0-254); removes grain.",
+    ),
+    patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .plpatch file."),
+    diff: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
+    instruction: str = typer.Option("", "--instruction", help="Free-text note stored in the patch."),
+) -> None:
+    """Keep CANDIDATE inside the mask and ORIGINAL everywhere else."""
+    try:
+        source = load_image(original)
+        region = _build_mask(source.shape, mask, bbox, mask_threshold)
+        if region is None:
+            raise _fail("give at least one --mask or --bbox")
+        protected = None
+        if protect is not None:
+            protected = mask_ops.load_mask(protect, shape=source.shape, threshold=mask_threshold)
+        result = lock_edit(
+            source,
+            candidate,
+            region,
+            protected=protected,
+            feather=feather,
+            match_color=match_color,
+            min_change=min_change,
+            instruction=instruction,
+        )
+        result.save(output)
+        if patch is not None:
+            result.save_patch(patch)
+        if diff is not None:
+            result.save_diff(diff)
+    except (PixelLockError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(json.dumps(result.report, indent=2))
+
+
+@app.command()
+def verify(
+    original: Path = typer.Argument(..., help="The untouched source image."),
+    edited: Path = typer.Argument(..., help="The image to check against it."),
+    mask: Path | None = MaskOption,
+    bbox: list[str] | None = BboxOption,
+    mask_threshold: int | None = ThresholdOption,
+) -> None:
+    """Report exactly which pixels differ. Exits 1 if any lie outside the mask."""
+    try:
+        source = load_image(original)
+        region = _build_mask(source.shape, mask, bbox, mask_threshold)
+        report = verify_images(source, load_image(edited), region)
+    except (PixelLockError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(report.to_json())
+    if report.status == "failed":
+        raise typer.Exit(1)
+
+
+@app.command()
+def diff(
+    original: Path = typer.Argument(..., help="The untouched source image."),
+    edited: Path = typer.Argument(..., help="The image to compare with it."),
+    output: Path = typer.Option(Path("diff.png"), "--output", "-o", help="Where to write the diff PNG."),
+    mask: Path | None = MaskOption,
+    bbox: list[str] | None = BboxOption,
+    mask_threshold: int | None = ThresholdOption,
+    min_difference: int = typer.Option(
+        0, "--min-difference", help="Only highlight pixels that differ by more than this (0-254)."
+    ),
+) -> None:
+    """Write a visual diff: changes in green, changes outside the mask in red."""
+    try:
+        source = load_image(original)
+        target = load_image(edited)
+        region = _build_mask(source.shape, mask, bbox, mask_threshold)
+        save_png(diff_image(source, target, region, min_difference=min_difference), output)
+        report = verify_images(source, target, region)
+    except (PixelLockError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(
+        f"{report.total_changed_pixels} of {report.total_pixels} pixels changed "
+        f"({report.changed_pixels_percent}%). Diff written to {output}"
+    )
+
+
+@app.command()
+def undo(
+    edited: Path = typer.Argument(..., help="The edited image the patch produced."),
+    patch: Path = typer.Argument(..., help="The .plpatch file for that edit."),
+    output: Path = typer.Option(..., "--output", "-o", help="Where to write the restored PNG."),
+) -> None:
+    """Revert a patch, restoring the image it was made from bit for bit."""
+    try:
+        restored = ImagePatch.load(patch).revert(load_image(edited))
+        save_png(restored, output)
+    except (PixelLockError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(f"Restored original written to {output}")
+
+
+@app.command()
+def apply(
+    original: Path = typer.Argument(..., help="The exact source image the patch was made from."),
+    patch: Path = typer.Argument(..., help="The .plpatch file to apply."),
+    output: Path = typer.Option(..., "--output", "-o", help="Where to write the edited PNG."),
+) -> None:
+    """Re-apply a patch to its source image."""
+    try:
+        edited = ImagePatch.load(patch).apply(load_image(original))
+        save_png(edited, output)
+    except (PixelLockError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(f"Edited image written to {output}")
+
+
+@app.command()
+def inspect(patch: Path = typer.Argument(..., help="A .plpatch file.")) -> None:
+    """Print a patch's metadata and verification report."""
+    try:
+        loaded = ImagePatch.load(patch)
+    except (PixelLockError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(json.dumps(loaded.summary(), indent=2))
+
+
+@app.command("mcp")
+def mcp_command(
+    workspace: Path | None = typer.Option(
+        None,
+        "--workspace",
+        envvar="PIXELLOCK_WORKSPACE",
+        help="Where registered images and patches are stored. Default: ~/.pixellock/workspace",
+    ),
+    allow: list[Path] | None = typer.Option(
+        None,
+        "--allow",
+        help="Directory images may be read from. Repeatable. Default: the current directory.",
+    ),
+) -> None:
+    """Run the PixelLock MCP server over stdio, for AI agents."""
+    try:
+        from .integrations.mcp_server import run_server
+    except ImportError:
+        raise _fail('the MCP server needs an extra: pip install "pixellock[mcp]"') from None
+    from .workspace import Workspace, default_workspace_dir
+
+    allowed = list(allow) if allow else []
+    if not allowed:
+        extra = os.environ.get("PIXELLOCK_ALLOWED_DIRS", "")
+        allowed = [Path(p) for p in extra.split(os.pathsep) if p]
+    if not allowed:
+        here = Path.cwd().resolve()
+        if here != Path(here.anchor):  # never allow a whole drive by default
+            allowed = [here]
+    run_server(Workspace(workspace or default_workspace_dir(), allowed))
+
+
+if __name__ == "__main__":
+    app()
