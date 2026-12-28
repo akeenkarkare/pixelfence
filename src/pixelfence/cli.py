@@ -16,6 +16,7 @@ from .core.patch import ImagePatch
 from .core.verification import diff_image
 from .core.verification import verify as verify_images
 from .editor import lock_edit
+from .providers import available_providers, generate_and_lock, get_provider
 
 app = typer.Typer(
     add_completion=False,
@@ -193,6 +194,83 @@ def inspect(patch: Path = typer.Argument(..., help="A .pfpatch file.")) -> None:
     except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(json.dumps(loaded.summary(), indent=2))
+
+
+def _provider_options(pairs: list[str] | None) -> dict:
+    options: dict = {}
+    for pair in pairs or []:
+        key, sep, value = pair.partition("=")
+        if not sep or not key:
+            raise _fail(f"--option must be key=value, got {pair!r}")
+        try:
+            options[key] = json.loads(value)
+        except ValueError:
+            options[key] = value
+    return options
+
+
+@app.command()
+def edit(
+    original: Path = typer.Argument(..., help="The image to edit."),
+    instruction: str = typer.Option(..., "--instruction", "-i", help="What to change."),
+    output: Path = typer.Option(..., "--output", "-o", help="Where to write the fenced PNG."),
+    provider: str = typer.Option(..., "--provider", help="Image model to use."),
+    mask: Path | None = MaskOption,
+    bbox: list[str] | None = BboxOption,
+    mask_threshold: int | None = ThresholdOption,
+    option: list[str] | None = typer.Option(
+        None, "--option", help="Provider setting as key=value. Repeatable."
+    ),
+    resize_candidate: bool = typer.Option(
+        False,
+        "--resize-candidate",
+        help="If the model returns another size, scale its output back to the original size.",
+    ),
+    candidate_out: Path | None = typer.Option(
+        None, "--candidate-out", help="Also save the model's raw output."
+    ),
+    feather: int = typer.Option(0, "--feather", help="Blend this many pixels inside the edge."),
+    match_color: bool = typer.Option(False, "--match-color", help="Remove uniform colour drift."),
+    min_change: int = typer.Option(0, "--min-change", help="Keep only pixels changed by more."),
+    patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .pfpatch."),
+    diff_out: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
+) -> None:
+    """Have an image model make an edit, then keep it inside the region."""
+    try:
+        image = load_image(original)
+        region = _build_mask(image.shape, mask, bbox, mask_threshold)
+        if region is None:
+            raise _fail("give the editable region with --mask and/or --bbox")
+        model = get_provider(provider, **_provider_options(option))
+        result, candidate = generate_and_lock(
+            image,
+            instruction,
+            region,
+            model,
+            resize_candidate=resize_candidate,
+            feather=feather,
+            match_color=match_color,
+            min_change=min_change,
+        )
+        result.save(output)
+        if candidate_out is not None:
+            save_png(candidate, candidate_out)
+        if patch is not None:
+            result.save_patch(patch)
+        if diff_out is not None:
+            result.save_diff(diff_out)
+    except PixelFenceError as exc:
+        raise _fail(exc) from exc
+    report = dict(result.report)
+    report["raw_candidate"] = verify_images(image, candidate, region).to_dict()
+    typer.echo(json.dumps(report, indent=2))
+
+
+@app.command()
+def providers() -> None:
+    """List the image models `edit` can use."""
+    for name in available_providers():
+        typer.echo(name)
 
 
 @app.command("mcp")
