@@ -27,7 +27,7 @@ def _inputs(original: np.ndarray, candidate: np.ndarray, mask: object):
     if original.shape != candidate.shape:
         raise DimensionMismatchError(
             f"candidate has shape {candidate.shape} but the original has shape "
-            f"{original.shape}; PixelLock does not resize or convert images"
+            f"{original.shape}; PixelFence does not resize or convert images"
         )
     return original, candidate, as_mask(mask, original.shape)
 

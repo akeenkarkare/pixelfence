@@ -4,8 +4,8 @@ from hypothesis import given
 from hypothesis import strategies as st
 from PIL import Image
 
-from pixellock import DimensionMismatchError, InvalidMaskError
-from pixellock import masks as M
+from pixelfence import DimensionMismatchError, InvalidMaskError
+from pixelfence import masks as M
 from strategies import masks
 
 SHAPE = (10, 12)

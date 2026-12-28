@@ -1,8 +1,8 @@
-# PixelLock
+# PixelFence
 
 **A deterministic image editing layer for probabilistic AI agents.**
 
-AI edits your images. PixelLock makes sure it only edits what you asked for.
+AI edits your images. PixelFence makes sure it only edits what you asked for.
 
 > Status: deterministic core plus an MCP server. There is no AI in this package
 > yet: it does not generate edits or find regions for you. It takes an edit
@@ -21,10 +21,10 @@ O[p] = I[p]   otherwise
 
 This is enforced by direct integer array assignment and re-checked at run time
 before any result is returned. It applies to the normalised 8-bit RGB/RGBA
-array described in [`core/image.py`](src/pixellock/core/image.py): EXIF
+array described in [`core/image.py`](src/pixelfence/core/image.py): EXIF
 orientation applied, no colour management, lossless PNG output.
 
-Pixel preservation is not semantic correctness. PixelLock proves what did not
+Pixel preservation is not semantic correctness. PixelFence proves what did not
 change; it does not yet check that the edit you wanted actually happened, and
 reports `semantic_verification: "not_verified"` to say so.
 
@@ -37,24 +37,24 @@ pip install -e ".[dev]"
 ## Python
 
 ```python
-from pixellock import lock_edit
+from pixelfence import lock_edit
 
 result = lock_edit("poster.png", "model_output.png", "mask.png")
 
 result.save("corrected.png")
 result.save_diff("diff.png")
-result.save_patch("edit.plpatch")
+result.save_patch("edit.pfpatch")
 print(result.report)
 ```
 
 ## CLI
 
 ```bash
-pixellock lock poster.png model_output.png --mask mask.png -o corrected.png --patch edit.plpatch
-pixellock verify poster.png corrected.png --mask mask.png
-pixellock diff poster.png corrected.png -o diff.png
-pixellock undo corrected.png edit.plpatch -o restored.png
-pixellock inspect edit.plpatch
+pixelfence lock poster.png model_output.png --mask mask.png -o corrected.png --patch edit.pfpatch
+pixelfence verify poster.png corrected.png --mask mask.png
+pixelfence diff poster.png corrected.png -o diff.png
+pixelfence undo corrected.png edit.pfpatch -o restored.png
+pixelfence inspect edit.pfpatch
 ```
 
 `--bbox x0,y0,x1,y1` can be used instead of, or together with, `--mask`.
@@ -71,7 +71,7 @@ pip install -e ".[mcp]"
 Claude Code, from your project folder:
 
 ```bash
-claude mcp add pixellock -- pixellock mcp
+claude mcp add pixelfence -- pixelfence mcp
 ```
 
 Claude Desktop and other clients that take a JSON config:
@@ -79,8 +79,8 @@ Claude Desktop and other clients that take a JSON config:
 ```json
 {
   "mcpServers": {
-    "pixellock": {
-      "command": "pixellock",
+    "pixelfence": {
+      "command": "pixelfence",
       "args": ["mcp", "--allow", "/absolute/path/to/your/images"]
     }
   }
@@ -124,7 +124,7 @@ What to know before relying on it:
 
 - **File access.** The server only reads images from the directories given
   with `--allow` (default: the directory it was started in) and never fetches
-  URLs. Registered images and patches are kept in `~/.pixellock/workspace`
+  URLs. Registered images and patches are kept in `~/.pixelfence/workspace`
   (change with `--workspace`). Your original files are never modified.
 - **Chat apps.** An MCP server cannot see images attached to a chat or made by
   the host's built-in image generator unless the host saves them to disk or
@@ -136,9 +136,9 @@ What to know before relying on it:
 
 ## Patches
 
-A `.plpatch` file records one edit: the authorized mask, the pixels that
+A `.pfpatch` file records one edit: the authorized mask, the pixels that
 actually changed, and their values before and after. It is a ZIP of JSON and
-raw bytes (documented in [`core/patch.py`](src/pixellock/core/patch.py)),
+raw bytes (documented in [`core/patch.py`](src/pixelfence/core/patch.py)),
 never pickle. A patch only applies to the exact image it was made from and
 reverts to it bit for bit.
 

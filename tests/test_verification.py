@@ -2,9 +2,9 @@ import numpy as np
 import pytest
 from hypothesis import given
 
-from pixellock import DimensionMismatchError, PreservationError, composite, diff_image, verify
-from pixellock import masks as M
-from pixellock.core.verification import (
+from pixelfence import DimensionMismatchError, PreservationError, composite, diff_image, verify
+from pixelfence import masks as M
+from pixelfence.core.verification import (
     AUTHORIZED_COLOR,
     UNAUTHORIZED_COLOR,
     changed_regions,

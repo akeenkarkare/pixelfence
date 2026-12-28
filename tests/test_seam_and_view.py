@@ -2,10 +2,10 @@ import numpy as np
 import pytest
 from hypothesis import given
 
-from pixellock import InvalidMaskError, composite, lock_edit, verify
-from pixellock import masks as M
-from pixellock.core import seam
-from pixellock.core.view import padded_box, render_view
+from pixelfence import InvalidMaskError, composite, lock_edit, verify
+from pixelfence import masks as M
+from pixelfence.core import seam
+from pixelfence.core.view import padded_box, render_view
 from strategies import edit_cases
 
 SHAPE = (60, 80, 3)
@@ -136,8 +136,8 @@ def test_min_change_never_breaks_the_guarantee(case):
 
 
 def test_diff_image_min_difference_hides_faint_changes():
-    from pixellock import diff_image
-    from pixellock.core.verification import AUTHORIZED_COLOR
+    from pixelfence import diff_image
+    from pixelfence.core.verification import AUTHORIZED_COLOR
 
     original, candidate, _ = _scene(drift=(0, 0, 6), noise=0)
     everything = diff_image(original, candidate)

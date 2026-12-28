@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pixellock"
+name = "pixelfence"
 version = "0.1.0"
 description = "A deterministic image editing layer for probabilistic AI agents."
 readme = "README.md"
@@ -28,10 +28,10 @@ dev = [
 ]
 
 [project.scripts]
-pixellock = "pixellock.cli:app"
+pixelfence = "pixelfence.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pixellock"]
+packages = ["src/pixelfence"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -42,4 +42,4 @@ src = ["src", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 # Typer declares options as call expressions in parameter defaults.
-"src/pixellock/cli.py" = ["B008"]
+"src/pixelfence/cli.py" = ["B008"]

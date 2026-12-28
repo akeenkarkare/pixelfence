@@ -38,7 +38,7 @@ _EDIT_ID = re.compile(r"^edit_[0-9a-f]{16}$")
 
 
 def default_workspace_dir() -> Path:
-    return Path.home() / ".pixellock" / "workspace"
+    return Path.home() / ".pixelfence" / "workspace"
 
 
 def image_id_for(content_hash: str) -> str:
@@ -188,7 +188,7 @@ class Workspace:
     def _patch_path(self, edit_id: str) -> Path:
         if not isinstance(edit_id, str) or not _EDIT_ID.match(edit_id):
             raise NotFoundError(f"invalid edit id: {edit_id!r}")
-        return self.patches_dir / f"{edit_id}.plpatch"
+        return self.patches_dir / f"{edit_id}.pfpatch"
 
     def save_patch(self, patch: ImagePatch) -> str:
         edit_id = "edit_" + patch.patch_id[:16]

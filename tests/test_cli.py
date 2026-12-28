@@ -5,8 +5,8 @@ import pytest
 from PIL import Image
 from typer.testing import CliRunner
 
-from pixellock import ImagePatch, load_image, lock_edit, save_png
-from pixellock.cli import app
+from pixelfence import ImagePatch, load_image, lock_edit, save_png
+from pixelfence.cli import app
 
 runner = CliRunner()
 
@@ -29,7 +29,7 @@ def _run(*args):
 
 
 def test_lock_verify_and_undo(files):
-    out, patch, diff = files / "out.png", files / "edit.plpatch", files / "diff.png"
+    out, patch, diff = files / "out.png", files / "edit.pfpatch", files / "diff.png"
     result = _run(
         "lock", files / "original.png", files / "candidate.png",
         "--mask", files / "mask.png", "-o", out, "--patch", patch, "--diff", diff,
@@ -64,7 +64,7 @@ def test_lock_verify_and_undo(files):
     assert np.array_equal(load_image(reapplied), locked)
 
     info = _run("inspect", patch)
-    assert info.exit_code == 0 and json.loads(info.stdout)["format"] == "pixellock-patch"
+    assert info.exit_code == 0 and json.loads(info.stdout)["format"] == "pixelfence-patch"
 
 
 def test_bbox_mask_and_diff_command(files):
@@ -87,11 +87,11 @@ def test_errors_exit_with_code_2(files):
     )
     assert mismatch.exit_code == 2
     assert not (files / "o.png").exists()
-    assert _run("undo", files / "original.png", files / "missing.plpatch", "-o", files / "o.png").exit_code == 2
+    assert _run("undo", files / "original.png", files / "missing.pfpatch", "-o", files / "o.png").exit_code == 2
     # Undo against the wrong image is refused.
     result = lock_edit(files / "original.png", files / "candidate.png", files / "mask.png")
-    result.save_patch(files / "e.plpatch")
-    assert _run("undo", files / "original.png", files / "e.plpatch", "-o", files / "o.png").exit_code == 2
+    result.save_patch(files / "e.pfpatch")
+    assert _run("undo", files / "original.png", files / "e.pfpatch", "-o", files / "o.png").exit_code == 2
 
 
 def test_sdk_result_object(files):
@@ -99,7 +99,7 @@ def test_sdk_result_object(files):
     assert result.report["status"] == "success"
     result.save(files / "sdk.png")
     result.save_diff(files / "sdk_diff.png")
-    result.save_patch(files / "sdk.plpatch")
+    result.save_patch(files / "sdk.pfpatch")
     assert np.array_equal(load_image(files / "sdk.png"), result.image)
-    restored = ImagePatch.load(files / "sdk.plpatch").revert(result.image)
+    restored = ImagePatch.load(files / "sdk.pfpatch").revert(result.image)
     assert np.array_equal(restored, result.original)

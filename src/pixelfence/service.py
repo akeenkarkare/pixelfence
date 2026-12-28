@@ -1,7 +1,7 @@
 """The editing engine behind every server interface.
 
 The MCP server (and later the REST API) are thin wrappers over
-:class:`PixelLockService`, so the logic lives in one place. Each method takes
+:class:`PixelFenceService`, so the logic lives in one place. Each method takes
 ids and plain values and returns a JSON-compatible dict, plus an image array
 where there is something to look at.
 """
@@ -71,7 +71,7 @@ class Region:
         return not (self.boxes or self.polygons or self.mask_image_id)
 
 
-class PixelLockService:
+class PixelFenceService:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
 

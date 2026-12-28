@@ -3,7 +3,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from pixellock import (
+from pixelfence import (
     DimensionMismatchError,
     ImageFormatError,
     InvalidMaskError,

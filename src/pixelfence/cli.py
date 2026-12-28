@@ -1,4 +1,4 @@
-"""Command-line interface for PixelLock."""
+"""Command-line interface for PixelFence."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import numpy as np
 import typer
 
 from .core import masks as mask_ops
-from .core.errors import PixelLockError
+from .core.errors import PixelFenceError
 from .core.image import load_image, save_png
 from .core.patch import ImagePatch
 from .core.verification import diff_image
@@ -20,7 +20,7 @@ from .editor import lock_edit
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
-    help="PixelLock: change exactly what was asked for, preserve everything else.",
+    help="PixelFence: change exactly what was asked for, preserve everything else.",
 )
 
 
@@ -75,7 +75,7 @@ def lock(
         "--min-change",
         help="Keep only pixels changed by more than this many levels (0-254); removes grain.",
     ),
-    patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .plpatch file."),
+    patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .pfpatch file."),
     diff: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
     instruction: str = typer.Option("", "--instruction", help="Free-text note stored in the patch."),
 ) -> None:
@@ -103,7 +103,7 @@ def lock(
             result.save_patch(patch)
         if diff is not None:
             result.save_diff(diff)
-    except (PixelLockError, FileNotFoundError) as exc:
+    except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(json.dumps(result.report, indent=2))
 
@@ -121,7 +121,7 @@ def verify(
         source = load_image(original)
         region = _build_mask(source.shape, mask, bbox, mask_threshold)
         report = verify_images(source, load_image(edited), region)
-    except (PixelLockError, FileNotFoundError) as exc:
+    except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(report.to_json())
     if report.status == "failed":
@@ -147,7 +147,7 @@ def diff(
         region = _build_mask(source.shape, mask, bbox, mask_threshold)
         save_png(diff_image(source, target, region, min_difference=min_difference), output)
         report = verify_images(source, target, region)
-    except (PixelLockError, FileNotFoundError) as exc:
+    except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(
         f"{report.total_changed_pixels} of {report.total_pixels} pixels changed "
@@ -158,14 +158,14 @@ def diff(
 @app.command()
 def undo(
     edited: Path = typer.Argument(..., help="The edited image the patch produced."),
-    patch: Path = typer.Argument(..., help="The .plpatch file for that edit."),
+    patch: Path = typer.Argument(..., help="The .pfpatch file for that edit."),
     output: Path = typer.Option(..., "--output", "-o", help="Where to write the restored PNG."),
 ) -> None:
     """Revert a patch, restoring the image it was made from bit for bit."""
     try:
         restored = ImagePatch.load(patch).revert(load_image(edited))
         save_png(restored, output)
-    except (PixelLockError, FileNotFoundError) as exc:
+    except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(f"Restored original written to {output}")
 
@@ -173,24 +173,24 @@ def undo(
 @app.command()
 def apply(
     original: Path = typer.Argument(..., help="The exact source image the patch was made from."),
-    patch: Path = typer.Argument(..., help="The .plpatch file to apply."),
+    patch: Path = typer.Argument(..., help="The .pfpatch file to apply."),
     output: Path = typer.Option(..., "--output", "-o", help="Where to write the edited PNG."),
 ) -> None:
     """Re-apply a patch to its source image."""
     try:
         edited = ImagePatch.load(patch).apply(load_image(original))
         save_png(edited, output)
-    except (PixelLockError, FileNotFoundError) as exc:
+    except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(f"Edited image written to {output}")
 
 
 @app.command()
-def inspect(patch: Path = typer.Argument(..., help="A .plpatch file.")) -> None:
+def inspect(patch: Path = typer.Argument(..., help="A .pfpatch file.")) -> None:
     """Print a patch's metadata and verification report."""
     try:
         loaded = ImagePatch.load(patch)
-    except (PixelLockError, FileNotFoundError) as exc:
+    except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(json.dumps(loaded.summary(), indent=2))
 
@@ -200,8 +200,8 @@ def mcp_command(
     workspace: Path | None = typer.Option(
         None,
         "--workspace",
-        envvar="PIXELLOCK_WORKSPACE",
-        help="Where registered images and patches are stored. Default: ~/.pixellock/workspace",
+        envvar="PIXELFENCE_WORKSPACE",
+        help="Where registered images and patches are stored. Default: ~/.pixelfence/workspace",
     ),
     allow: list[Path] | None = typer.Option(
         None,
@@ -209,16 +209,16 @@ def mcp_command(
         help="Directory images may be read from. Repeatable. Default: the current directory.",
     ),
 ) -> None:
-    """Run the PixelLock MCP server over stdio, for AI agents."""
+    """Run the PixelFence MCP server over stdio, for AI agents."""
     try:
         from .integrations.mcp_server import run_server
     except ImportError:
-        raise _fail('the MCP server needs an extra: pip install "pixellock[mcp]"') from None
+        raise _fail('the MCP server needs an extra: pip install "pixelfence[mcp]"') from None
     from .workspace import Workspace, default_workspace_dir
 
     allowed = list(allow) if allow else []
     if not allowed:
-        extra = os.environ.get("PIXELLOCK_ALLOWED_DIRS", "")
+        extra = os.environ.get("PIXELFENCE_ALLOWED_DIRS", "")
         allowed = [Path(p) for p in extra.split(os.pathsep) if p]
     if not allowed:
         here = Path.cwd().resolve()

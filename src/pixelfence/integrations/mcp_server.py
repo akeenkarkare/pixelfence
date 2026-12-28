@@ -1,6 +1,6 @@
-"""MCP server: PixelLock as tools an AI agent can call.
+"""MCP server: PixelFence as tools an AI agent can call.
 
-Requires the ``mcp`` extra (``pip install "pixellock[mcp]"``).
+Requires the ``mcp`` extra (``pip install "pixelfence[mcp]"``).
 
 This server does not generate edits. An agent produces a candidate edit with
 whatever image tool it has, then uses these tools to keep that edit inside an
@@ -22,15 +22,15 @@ from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
 from PIL import Image
 
 from .. import __version__
-from ..core.errors import PixelLockError
+from ..core.errors import PixelFenceError
 from ..core.view import DEFAULT_MAX_SIDE, padded_box, render_view
-from ..service import PixelLockService, Region
+from ..service import PixelFenceService, Region
 from ..workspace import Workspace
 
 PREVIEW_MAX_SIDE = DEFAULT_MAX_SIDE
 
 INSTRUCTIONS = """\
-PixelLock guarantees that an image edit only changes an authorized region.
+PixelFence guarantees that an image edit only changes an authorized region.
 It does not create edits itself.
 
 Typical flow:
@@ -56,7 +56,7 @@ Report fields:
 - outside_mask_changed_pixels: always 0 on success.
 - authorized_coverage_percent: how much of the region actually changed.
 - seam: an estimate of whether the region edge will be visible (heuristic).
-- semantic_verification "not_verified": PixelLock has not checked that the
+- semantic_verification "not_verified": PixelFence has not checked that the
   edit inside the region is what the user asked for. Look at the image.
 """
 
@@ -103,7 +103,7 @@ def _tool_errors(function: Callable) -> Callable:
     def wrapper(*args, **kwargs):
         try:
             return function(*args, **kwargs)
-        except (PixelLockError, FileNotFoundError) as exc:
+        except (PixelFenceError, FileNotFoundError) as exc:
             raise ToolError(str(exc)) from exc
 
     return wrapper
@@ -111,9 +111,9 @@ def _tool_errors(function: Callable) -> Callable:
 
 def build_server(workspace: Workspace) -> MCPServer:
     """Create the MCP server for a workspace. Call ``.run()`` to serve it."""
-    service = PixelLockService(workspace)
+    service = PixelFenceService(workspace)
     server = MCPServer(
-        "pixellock",
+        "pixelfence",
         instructions=INSTRUCTIONS,
         version=__version__,
         log_level="WARNING",
@@ -129,7 +129,7 @@ def build_server(workspace: Workspace) -> MCPServer:
         annotations=writes,
         structured_output=False,
         description=(
-            "Bring an image into PixelLock and get an image_id for the other tools. "
+            "Bring an image into PixelFence and get an image_id for the other tools. "
             "Give either path (an absolute path to an image file) or data_base64 (the "
             "image file's bytes, base64-encoded). URLs are not fetched. The file is "
             "copied; the original is never modified. "

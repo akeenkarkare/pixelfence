@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from hypothesis import given
 
-from pixellock import (
+from pixelfence import (
     ImagePatch,
     PatchFormatError,
     PreservationError,
@@ -17,7 +17,7 @@ from pixellock import (
     create_patch,
     revert_patches,
 )
-from pixellock import masks as M
+from pixelfence import masks as M
 from strategies import edit_cases
 
 
@@ -108,12 +108,12 @@ def test_sequential_edits_and_multi_step_undo():
 
 
 def test_load_rejects_non_patch_files(tmp_path):
-    not_zip = tmp_path / "a.plpatch"
+    not_zip = tmp_path / "a.pfpatch"
     not_zip.write_bytes(pickle.dumps({"hello": "world"}))
     with pytest.raises(PatchFormatError):
         ImagePatch.load(not_zip)
 
-    wrong_zip = tmp_path / "b.plpatch"
+    wrong_zip = tmp_path / "b.pfpatch"
     with zipfile.ZipFile(wrong_zip, "w") as archive:
         archive.writestr("manifest.json", json.dumps({"format": "something-else"}))
     with pytest.raises(PatchFormatError):

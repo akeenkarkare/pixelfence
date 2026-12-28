@@ -1,4 +1,4 @@
-"""PixelLock: a deterministic image editing layer for probabilistic AI agents."""
+"""PixelFence: a deterministic image editing layer for probabilistic AI agents."""
 
 from .core import masks
 from .core.compositor import composite
@@ -7,7 +7,7 @@ from .core.errors import (
     ImageFormatError,
     InvalidMaskError,
     PatchFormatError,
-    PixelLockError,
+    PixelFenceError,
     PreservationError,
     SourceMismatchError,
 )
@@ -26,7 +26,7 @@ __all__ = [
     "ImagePatch",
     "InvalidMaskError",
     "PatchFormatError",
-    "PixelLockError",
+    "PixelFenceError",
     "PreservationError",
     "SourceMismatchError",
     "VerificationReport",

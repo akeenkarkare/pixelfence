@@ -11,9 +11,9 @@ pytest.importorskip("mcp")
 
 from mcp import Client
 
-from pixellock import load_image, save_png
-from pixellock.integrations.mcp_server import PREVIEW_MAX_SIDE, build_server
-from pixellock.workspace import Workspace
+from pixelfence import load_image, save_png
+from pixelfence.integrations.mcp_server import PREVIEW_MAX_SIDE, build_server
+from pixelfence.workspace import Workspace
 
 EXPECTED_TOOLS = {
     "register_image",

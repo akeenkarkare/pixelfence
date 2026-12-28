@@ -12,7 +12,7 @@ guarantees are statements about that array:
   greyscale, float, ...) is rejected rather than converted lossily.
 * No colour management is performed. An embedded ICC profile is ignored and is
   not carried into the output.
-* Pillow decodes 16-bit-per-channel RGB PNGs to 8 bits before PixelLock sees
+* Pillow decodes 16-bit-per-channel RGB PNGs to 8 bits before PixelFence sees
   them; the guarantee covers the decoded 8-bit values.
 * Multi-frame images are rejected.
 
@@ -123,7 +123,7 @@ def image_hash(array: np.ndarray) -> str:
     array = validate_image(array)
     digest = hashlib.sha256()
     h, w, c = array.shape
-    digest.update(f"pixellock:v1:{h}x{w}x{c}:uint8:".encode("ascii"))
+    digest.update(f"pixelfence:v1:{h}x{w}x{c}:uint8:".encode("ascii"))
     digest.update(memoryview(np.ascontiguousarray(array)))
     return "sha256:" + digest.hexdigest()
 

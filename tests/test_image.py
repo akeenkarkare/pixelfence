@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from pixellock import ImageFormatError, image_hash, load_image, save_png
+from pixelfence import ImageFormatError, image_hash, load_image, save_png
 
 
 @pytest.mark.parametrize("channels", [3, 4])

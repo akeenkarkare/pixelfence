@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from pixellock import ImageFormatError, InvalidMaskError, load_image, save_png
-from pixellock.core.errors import AccessDeniedError, NotFoundError
-from pixellock.service import PixelLockService, Region
-from pixellock.workspace import Workspace
+from pixelfence import ImageFormatError, InvalidMaskError, load_image, save_png
+from pixelfence.core.errors import AccessDeniedError, NotFoundError
+from pixelfence.service import PixelFenceService, Region
+from pixelfence.workspace import Workspace
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def env(tmp_path):
     candidate = rng.integers(0, 256, (30, 40, 3), dtype=np.uint8)
     save_png(original, project / "original.png")
     save_png(candidate, project / "candidate.png")
-    service = PixelLockService(Workspace(tmp_path / "ws", [project]))
+    service = PixelFenceService(Workspace(tmp_path / "ws", [project]))
     return service, project, tmp_path, original, candidate
 
 
@@ -77,13 +77,13 @@ def test_size_limits_and_bad_data(tmp_path):
     project = tmp_path / "p"
     project.mkdir()
     save_png(np.zeros((50, 50, 3), dtype=np.uint8), project / "big.png")
-    small_files = PixelLockService(Workspace(tmp_path / "a", [project], max_file_bytes=10))
+    small_files = PixelFenceService(Workspace(tmp_path / "a", [project], max_file_bytes=10))
     with pytest.raises(ImageFormatError):
         small_files.register_image(path=str(project / "big.png"))
-    few_pixels = PixelLockService(Workspace(tmp_path / "b", [project], max_pixels=100))
+    few_pixels = PixelFenceService(Workspace(tmp_path / "b", [project], max_pixels=100))
     with pytest.raises(ImageFormatError):
         few_pixels.register_image(path=str(project / "big.png"))
-    service = PixelLockService(Workspace(tmp_path / "c", [project]))
+    service = PixelFenceService(Workspace(tmp_path / "c", [project]))
     with pytest.raises(ImageFormatError):
         service.register_image(data_base64="not base64 !!")
     with pytest.raises(ImageFormatError):

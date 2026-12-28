@@ -5,9 +5,9 @@ adds noise across the whole image, the way an unconstrained image model does.
 No AI model is involved; this only produces inputs for the CLI.
 
     python examples/make_demo.py demo_out
-    pixellock lock demo_out/poster.png demo_out/model_output.png \
+    pixelfence lock demo_out/poster.png demo_out/model_output.png \
         --bbox 60,250,330,340 -o demo_out/locked.png \
-        --patch demo_out/edit.plpatch --diff demo_out/locked_diff.png
+        --patch demo_out/edit.pfpatch --diff demo_out/locked_diff.png
 """
 
 import sys

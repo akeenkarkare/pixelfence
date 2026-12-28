@@ -44,7 +44,7 @@ def composite(
     if original.shape != candidate.shape:
         raise DimensionMismatchError(
             f"candidate has shape {candidate.shape} but the original has shape "
-            f"{original.shape}; PixelLock does not resize or convert images"
+            f"{original.shape}; PixelFence does not resize or convert images"
         )
     region = as_mask(mask, original.shape)
     if protected is not None:

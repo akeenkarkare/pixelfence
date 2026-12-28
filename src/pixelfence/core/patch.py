@@ -1,11 +1,11 @@
 """Reversible image patches: something like Git commits for raster images.
 
-File format (``.plpatch``, version 1)
+File format (``.pfpatch``, version 1)
 -------------------------------------
 A ZIP archive containing exactly these members:
 
 ``manifest.json``
-    UTF-8 JSON with ``format`` (``"pixellock-patch"``), ``format_version``,
+    UTF-8 JSON with ``format`` (``"pixelfence-patch"``), ``format_version``,
     ``patch_id``, ``source_hash``, ``result_hash``, ``height``, ``width``,
     ``channels``, ``changed_pixels``, ``instruction``, ``method``,
     ``provider``, ``timestamp``, ``verification`` and ``payload_sha256``.
@@ -43,7 +43,7 @@ from .image import DEFAULT_MAX_PIXELS, image_hash, validate_image
 from .masks import as_mask
 from .verification import changed_mask, verify
 
-FORMAT_NAME = "pixellock-patch"
+FORMAT_NAME = "pixelfence-patch"
 FORMAT_VERSION = 1
 MAX_MANIFEST_BYTES = 1_000_000
 
@@ -163,7 +163,7 @@ class ImagePatch:
             with zipfile.ZipFile(file) as archive:
                 return cls._read(archive, max_pixels)
         except zipfile.BadZipFile as exc:
-            raise PatchFormatError(f"not a valid PixelLock patch file: {exc}") from exc
+            raise PatchFormatError(f"not a valid PixelFence patch file: {exc}") from exc
 
     @classmethod
     def _read(cls, archive: zipfile.ZipFile, max_pixels: int) -> ImagePatch:
@@ -178,7 +178,7 @@ class ImagePatch:
         except (UnicodeDecodeError, ValueError) as exc:
             raise PatchFormatError(f"patch manifest is not valid JSON: {exc}") from exc
         if not isinstance(manifest, dict) or manifest.get("format") != FORMAT_NAME:
-            raise PatchFormatError("file is not a PixelLock patch")
+            raise PatchFormatError("file is not a PixelFence patch")
         if manifest.get("format_version") != FORMAT_VERSION:
             raise PatchFormatError(
                 f"unsupported patch format version {manifest.get('format_version')!r}; "
