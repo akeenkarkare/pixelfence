@@ -40,17 +40,21 @@ def poster(price: str) -> Image.Image:
     return img
 
 
-def main(out_dir: str) -> None:
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    poster("$49").save(out / "poster.png")
-
+def simulated_edit() -> np.ndarray:
+    """The poster with the price changed, plus side effects across the image."""
     edited = np.asarray(poster("$29")).astype(np.int16)
     rng = np.random.default_rng(0)
     edited += rng.integers(-3, 4, edited.shape)          # noise everywhere
     edited[..., 2] += 6                                  # global colour drift
     edited[280:360, 550:620] = (247, 241, 227)           # the green dot vanishes
-    Image.fromarray(np.clip(edited, 0, 255).astype(np.uint8)).save(out / "model_output.png")
+    return np.clip(edited, 0, 255).astype(np.uint8)
+
+
+def main(out_dir: str) -> None:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    poster("$49").save(out / "poster.png")
+    Image.fromarray(simulated_edit()).save(out / "model_output.png")
     print(f"wrote {out / 'poster.png'} and {out / 'model_output.png'}")
 
 

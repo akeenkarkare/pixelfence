@@ -4,10 +4,34 @@
 
 AI edits your images. PixelFence makes sure it only edits what you asked for.
 
-> Status: deterministic core plus an MCP server. There is no AI in this package
-> yet: it does not generate edits or find regions for you. It takes an edit
-> made by any tool or model, keeps it inside a region you authorize, and proves
-> that nothing else changed.
+![Three panels: the original poster, a simulated model edit that changed 227,680 pixels outside the requested box, and the PixelFence result with 0 pixels changed outside it](docs/demo.png)
+
+*An offline demo with a simulated edit; no AI model was run. Red marks pixels
+that changed outside the requested box, green marks changes inside it. Most of
+the red is noise of a few levels, too faint to see but enough to add up over
+repeated edits.*
+
+Ask an image model to change one thing and it often changes other things too.
+PixelFence takes the model's output, keeps it inside a region you authorize,
+restores every other pixel from the original, and gives you a report proving
+it. It works with an edit from any tool, and ships as an MCP server so an
+agent can fence its own edits.
+
+> Status: early, and not yet on PyPI. There is no AI in this package: it does
+> not generate edits or find regions for you.
+
+## Quick start
+
+```bash
+git clone <this repository>
+cd pixelfence
+pip install -e ".[mcp]"
+
+python examples/make_demo.py demo_out
+pixelfence lock demo_out/poster.png demo_out/model_output.png \
+    --bbox 60,250,330,340 --match-color --min-change 16 -o demo_out/locked.png
+pixelfence verify demo_out/poster.png demo_out/locked.png --bbox 60,250,330,340
+```
 
 ## The guarantee
 
@@ -27,12 +51,6 @@ orientation applied, no colour management, lossless PNG output.
 Pixel preservation is not semantic correctness. PixelFence proves what did not
 change; it does not yet check that the edit you wanted actually happened, and
 reports `semantic_verification: "not_verified"` to say so.
-
-## Install
-
-```bash
-pip install -e ".[dev]"
-```
 
 ## Python
 
@@ -62,11 +80,8 @@ pixelfence inspect edit.pfpatch
 
 ## MCP server
 
-Lets an AI agent lock its own image edits. Install the extra:
-
-```bash
-pip install -e ".[mcp]"
-```
+Lets an AI agent fence its own image edits. It needs the `mcp` extra, as in
+the quick start.
 
 Claude Code, from your project folder:
 
@@ -142,6 +157,32 @@ raw bytes (documented in [`core/patch.py`](src/pixelfence/core/patch.py)),
 never pickle. A patch only applies to the exact image it was made from and
 reverts to it bit for bit.
 
+## Benchmark: sequential edits
+
+![Line chart from a simulated benchmark: after 10 sequential edits the unconstrained chain's untouched pixels are off by a mean of 7.9 levels; with PixelFence the error stays at 0](docs/sequential_drift.svg)
+
+Ten small edits are applied one after another, and the chart tracks the pixels
+that no edit asked to change.
+
+| After 10 edits, pixels outside every edit box | Mean error (0 to 255) | Largest error | Pixels changed |
+|---|---|---|---|
+| Unconstrained: each output feeds the next edit | 7.88 | 28 | 100% |
+| With PixelFence | 0 | 0 | 0% |
+
+Read this for what it is:
+
+- **The model is simulated.** [`benchmarks/sequential_drift.py`](benchmarks/sequential_drift.py)
+  stands in for an image model with a function that makes the requested change
+  and adds noise of up to 2 levels and a colour drift of 1 level per edit. Those
+  sizes are assumptions, not measurements of any real model, so the 7.88 says
+  nothing about how much a particular model drifts.
+- **The zero is by construction.** It is the guarantee above, shown over a
+  chain of edits. It would be zero for any model.
+- No benchmark against real image models has been run yet.
+
+Reproduce it with `python benchmarks/sequential_drift.py`; the numbers are in
+[`benchmarks/results/sequential_drift.json`](benchmarks/results/sequential_drift.json).
+
 ## Known limitations
 
 - Images must already be the same size and aligned. Nothing is resized.
@@ -155,7 +196,13 @@ reverts to it bit for bit.
 ## Tests
 
 ```bash
+pip install -e ".[dev]"
 pytest
 ```
 
-All tests run offline, on CPU, with no API keys.
+All tests run offline, on CPU, with no API keys. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to set up and what a change needs.
+
+## License
+
+[Apache 2.0](LICENSE).

@@ -1,0 +1,164 @@
+{
+  "benchmark": "sequential_drift",
+  "model": "simulated (no AI model was run)",
+  "assumptions": {
+    "noise_per_edit": 2,
+    "drift_per_edit_rgb": [
+      1,
+      0,
+      -1
+    ],
+    "seed": 0,
+    "image_size": [
+      512,
+      384
+    ]
+  },
+  "measured_over": "pixels outside all requested edit boxes",
+  "untouched_pixels": 151356,
+  "steps": [
+    {
+      "edits_applied": 0,
+      "unconstrained": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 1,
+      "unconstrained": {
+        "mean_abs_error": 1.3318,
+        "max_abs_error": 3,
+        "changed_percent": 99.1986
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 2,
+      "unconstrained": {
+        "mean_abs_error": 2.0778,
+        "max_abs_error": 6,
+        "changed_percent": 99.6948
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 3,
+      "unconstrained": {
+        "mean_abs_error": 2.817,
+        "max_abs_error": 9,
+        "changed_percent": 99.9174
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 4,
+      "unconstrained": {
+        "mean_abs_error": 3.5413,
+        "max_abs_error": 12,
+        "changed_percent": 99.9617
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 5,
+      "unconstrained": {
+        "mean_abs_error": 4.2659,
+        "max_abs_error": 15,
+        "changed_percent": 99.9789
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 6,
+      "unconstrained": {
+        "mean_abs_error": 4.9921,
+        "max_abs_error": 18,
+        "changed_percent": 99.9967
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 7,
+      "unconstrained": {
+        "mean_abs_error": 5.7179,
+        "max_abs_error": 21,
+        "changed_percent": 99.9927
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 8,
+      "unconstrained": {
+        "mean_abs_error": 6.444,
+        "max_abs_error": 24,
+        "changed_percent": 99.998
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 9,
+      "unconstrained": {
+        "mean_abs_error": 7.1613,
+        "max_abs_error": 27,
+        "changed_percent": 99.9987
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 10,
+      "unconstrained": {
+        "mean_abs_error": 7.8799,
+        "max_abs_error": 28,
+        "changed_percent": 99.9987
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0
+      }
+    }
+  ]
+}

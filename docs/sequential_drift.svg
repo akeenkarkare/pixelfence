@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" role="img" aria-label="Simulated benchmark: mean error of pixels nobody asked to change, after each of 10 sequential edits. Unconstrained chain reaches 7.9 levels; with PixelFence it stays at 0.">
+<rect width="760" height="420" rx="8" fill="#ffffff"/>
+<text x="56" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="600" fill="#191919">Drift in pixels nobody asked to change</text>
+<text x="56" y="56" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#666666">Simulated model, 10 sequential edits. Mean error versus the original, in levels (0 to 255).</text>
+<line x1="56" x2="560" y1="364.0" y2="364.0" stroke="#c2c2c2"/>
+<text x="46" y="368.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">0</text>
+<line x1="56" x2="560" y1="230.0" y2="230.0" stroke="#e7e7e7"/>
+<text x="46" y="234.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">5</text>
+<line x1="56" x2="560" y1="96.0" y2="96.0" stroke="#e7e7e7"/>
+<text x="46" y="100.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">10</text>
+<text x="56.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<text x="156.8" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<text x="257.6" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">4</text>
+<text x="358.4" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">6</text>
+<text x="459.2" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">8</text>
+<text x="560.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">10</text>
+<text x="308.0" y="406" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">Edits applied</text>
+<path d="M56.0,364.0 L106.4,328.3 L156.8,308.3 L207.2,288.5 L257.6,269.1 L308.0,249.7 L358.4,230.2 L408.8,210.8 L459.2,191.3 L509.6,172.1 L560.0,152.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="152.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="572.0" y="156.8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#191919"><tspan font-weight="600">7.9</tspan> Unconstrained</text>
+<path d="M56.0,364.0 L106.4,364.0 L156.8,364.0 L207.2,364.0 L257.6,364.0 L308.0,364.0 L358.4,364.0 L408.8,364.0 L459.2,364.0 L509.6,364.0 L560.0,364.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="364.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="572.0" y="358.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#191919"><tspan font-weight="600">0.0</tspan> With PixelFence</text>
+</svg>
