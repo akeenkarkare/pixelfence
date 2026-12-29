@@ -58,6 +58,14 @@ ThresholdOption = typer.Option(
 )
 
 
+ProposedMaskOption = typer.Option(
+    None,
+    "--proposed-mask",
+    help="Write the region PixelFence would suggest if the edit was cut off (a mask PNG). "
+    "It is not used unless you lock again with it as --mask.",
+)
+
+
 @app.command()
 def lock(
     original: Path = typer.Argument(..., help="The untouched source image."),
@@ -78,6 +86,7 @@ def lock(
     ),
     patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .pfpatch file."),
     diff: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
+    proposed_mask: Path | None = ProposedMaskOption,
     instruction: str = typer.Option("", "--instruction", help="Free-text note stored in the patch."),
 ) -> None:
     """Keep CANDIDATE inside the mask and ORIGINAL everywhere else."""
@@ -104,6 +113,8 @@ def lock(
             result.save_patch(patch)
         if diff is not None:
             result.save_diff(diff)
+        if proposed_mask is not None:
+            result.save_proposed_mask(proposed_mask)
     except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(json.dumps(result.report, indent=2))
@@ -234,6 +245,12 @@ def edit(
     min_change: int = typer.Option(0, "--min-change", help="Keep only pixels changed by more."),
     patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .pfpatch."),
     diff_out: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
+    proposed_mask: Path | None = ProposedMaskOption,
+    attempts: int = typer.Option(
+        1,
+        "--attempts",
+        help="Ask the model again (up to this many times) if the region cuts its edit off.",
+    ),
 ) -> None:
     """Have an image model make an edit, then keep it inside the region."""
     try:
@@ -251,8 +268,11 @@ def edit(
             feather=feather,
             match_color=match_color,
             min_change=min_change,
+            attempts=attempts,
         )
         result.save(output)
+        if proposed_mask is not None:
+            result.save_proposed_mask(proposed_mask)
         if candidate_out is not None:
             save_png(candidate, candidate_out)
         if patch is not None:

@@ -149,6 +149,61 @@ What to know before relying on it:
 - Only the stdio transport is implemented. It has been tested with the MCP
   Python SDK's client, not yet inside every host listed above.
 
+## Spill: when the region is too small
+
+The fence is safe by construction, but the region can be wrong. If the new
+text is wider than the old, the edit is cut at the region's edge and you get
+half of it. Every lock therefore also reports `spill`, computed from what the
+candidate changed outside the region:
+
+- `cut_off`: a clear change continues across the region's edge.
+- `detached`: a clear change somewhere else. It was discarded. It might belong
+  to the edit (a shadow, a reflection) or be the model misbehaving.
+
+Each one is listed under `dependencies` with its box and the reason. PixelFence
+then proposes a larger region and **never applies it**. Accepting it is a
+second, explicit lock:
+
+```bash
+pixelfence lock original.png candidate.png -o out.png --bbox 60,250,130,340 \
+    --proposed-mask proposal.png          # spill.status: "cut_off"
+pixelfence lock original.png candidate.png -o out.png --mask proposal.png
+```
+
+Spill detection compares pixels. It ignores uniform colour drift and specks,
+and it does not know what a change means, so look at the proposal before
+accepting it.
+
+## Using an image model directly
+
+`pixelfence edit` asks a model for the edit and fences its output in one step:
+
+```bash
+pixelfence edit poster.png -i "Change the price from $49 to $39" \
+    --provider qwen-local --bbox 60,250,330,340 \
+    --resize-candidate --match-color --min-change 24 -o out.png
+```
+
+`--attempts N` asks the model again, with the next seed, when its edit is cut
+off by the region, and keeps the attempt with the least cut off.
+
+One provider ships: `qwen-local`, which runs
+[Qwen-Image-Edit-2511](https://huggingface.co/Qwen/Qwen-Image-Edit-2511)
+(Apache 2.0) on your own GPU. It needs `pip install "pixelfence[qwen]"` on top
+of a CUDA build of PyTorch, and about 31 GB of model files that PixelFence
+will not download for you. Fetch them yourself with `huggingface_hub`:
+
+| Repository | Files |
+|---|---|
+| `Qwen/Qwen-Image-Edit-2511` | `model_index.json`, `scheduler/`, `tokenizer/`, `processor/`, `vae/`, `text_encoder/`, `transformer/config.json` |
+| `unsloth/Qwen-Image-Edit-2511-GGUF` | `qwen-image-edit-2511-Q4_K_M.gguf` |
+| `lightx2v/Qwen-Image-Edit-2511-Lightning` | `Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors` |
+
+It has been run on exactly one machine (Windows, RTX 4070 Laptop with 8 GB,
+32 GB RAM), where an edit took about 110 seconds. The model redraws the whole
+image at about one megapixel, so `--resize-candidate` is usually needed and
+`--match-color --min-change` usually helps.
+
 ## Patches
 
 A `.pfpatch` file records one edit: the authorized mask, the pixels that
@@ -190,7 +245,9 @@ Reproduce it with `python benchmarks/sequential_drift.py`; the numbers are in
   `--match-color` removes a uniform drift and `--feather` softens the edge, but
   neither fixes lighting gradients, noise or texture differences.
 - Edits with side effects outside the region (an object's shadow or reflection)
-  are cut off at the region edge.
+  are cut off at the region edge. Spill detection reports this and proposes a
+  larger region, but it is a pixel heuristic and can miss faint changes.
+- Nothing checks that the edit inside the region is what was asked for.
 - CMYK, 16-bit greyscale, float and multi-frame images are rejected.
 
 ## Tests

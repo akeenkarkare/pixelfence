@@ -56,6 +56,13 @@ Report fields:
 - outside_mask_changed_pixels: always 0 on success.
 - authorized_coverage_percent: how much of the region actually changed.
 - seam: an estimate of whether the region edge will be visible (heuristic).
+- spill: clear changes the candidate made outside the region (heuristic).
+  status "cut_off" means the edit continues past the region's edge and was
+  cut there; "detached_changes" means the model clearly changed something
+  elsewhere. Each entry in dependencies has a box and a reason. The region
+  is never enlarged for you: if a cut-off part belongs to the edit, ask the
+  user or look at the candidate, then lock again from the same original with
+  the old boxes plus proposed_boxes (add a few pixels of margin).
 - semantic_verification "not_verified": PixelFence has not checked that the
   edit inside the region is what the user asked for. Look at the image.
 """

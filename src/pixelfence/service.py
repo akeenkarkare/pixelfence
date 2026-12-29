@@ -192,6 +192,7 @@ class PixelFenceService:
             save_png(locked, target)
         discarded = _discarded_detail(original, candidate, mask)
         seam_info = patch.verification["seam"]
+        spill_info = patch.verification["spill"]
         info = {
             "edit_id": edit_id,
             "original_image_id": original_image_id,
@@ -199,7 +200,14 @@ class PixelFenceService:
             "result_path": str(target or self.workspace.image_path(result_id)),
             "patch_path": str(self.workspace.patch_path(edit_id)),
             "region_bbox": _bbox(mask),
-            "warnings": list(seam_info["advice"]),
+            "warnings": list(seam_info["advice"])
+            # Changes away from the region are the normal case being fenced out,
+            # so only a cut-off edit is worth a warning.
+            + ([spill_info["advice"]] if spill_info["status"] == "cut_off" else []),
+            "spill": spill_info,
+            "proposed_boxes": [
+                d["box"] for d in spill_info["dependencies"] if d["in_proposal"]
+            ],
             "discarded_candidate_changes": discarded["pixels"],
             "discarded_candidate_detail": discarded,
             "report": patch.verification,

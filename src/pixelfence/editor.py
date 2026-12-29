@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .core import seam
+from .core import seam, spill
 from .core.compositor import composite
 from .core.image import ImageSource, load_image, save_png
 from .core.masks import as_mask, load_mask
@@ -26,6 +26,8 @@ class EditResult:
     image: np.ndarray
     original: np.ndarray
     patch: ImagePatch
+    #: The region plus any cut-off changes. A suggestion only: it was not used.
+    proposed_mask: np.ndarray | None = None
 
     @property
     def report(self) -> dict:
@@ -40,32 +42,46 @@ class EditResult:
         """Write a visual diff highlighting every changed pixel."""
         return save_png(diff_image(self.original, self.image, self.patch.authorized_mask), path)
 
+    def save_proposed_mask(self, path: PathLike) -> Path:
+        """Write the proposed larger region as a mask PNG (white = editable)."""
+        if self.proposed_mask is None:
+            raise ValueError("this result has no proposed region")
+        mask = self.proposed_mask.astype(np.uint8) * 255
+        return save_png(np.dstack([mask, mask, mask]), path)
+
     def save_patch(self, path: PathLike) -> Path:
         """Write the reversible patch for this edit."""
         self.patch.save(path)
         return Path(path)
 
 
-def lock_arrays(
+def lock_with_proposal(
     original: np.ndarray,
     candidate: np.ndarray,
     mask: np.ndarray,
     *,
+    protected: np.ndarray | None = None,
     feather: int = 0,
     match_color: bool = False,
     min_change: int = 0,
     instruction: str = "",
     method: str = "external",
     provider: dict | None = None,
-) -> tuple[np.ndarray, ImagePatch]:
+) -> tuple[np.ndarray, ImagePatch, np.ndarray]:
     """Lock ``candidate`` to ``mask`` on already-loaded arrays.
 
-    The one code path every interface uses. Returns ``(locked_image, patch)``;
-    the patch's verification report carries a ``seam`` estimate and, when
+    The one code path every interface uses. Returns ``(locked_image, patch,
+    proposed_mask)``. The patch's verification report carries a ``seam``
+    estimate, a ``spill`` report on clear changes the region cut off, and, when
     ``match_color`` is on, the ``color_offset_removed`` from the candidate.
     ``min_change`` (after colour matching) keeps only pixels that differ from
     the original by more than that many levels.
+
+    ``proposed_mask`` is only a suggestion for a second attempt. The image
+    returned here was locked to ``mask`` exactly. ``protected`` is only used
+    to keep the proposal off pixels that must never change.
     """
+    spill_info, proposed = spill.detect_spill(original, candidate, mask, protected=protected)
     offset = None
     if match_color:
         candidate, offset = seam.match_color(original, candidate, mask)
@@ -77,10 +93,19 @@ def lock_arrays(
         original, image, mask, instruction=instruction, method=method, provider=provider
     )
     patch.verification["seam"] = seam_info
+    patch.verification["spill"] = spill_info
     if offset is not None:
         patch.verification["color_offset_removed"] = offset
     if min_change:
         patch.verification["min_change"] = int(min_change)
+    return image, patch, proposed
+
+
+def lock_arrays(
+    original: np.ndarray, candidate: np.ndarray, mask: np.ndarray, **options
+) -> tuple[np.ndarray, ImagePatch]:
+    """:func:`lock_with_proposal` without the proposed region."""
+    image, patch, _ = lock_with_proposal(original, candidate, mask, **options)
     return image, patch
 
 
@@ -119,13 +144,16 @@ def lock_edit(
         return load_mask(source, shape=original_array.shape, threshold=mask_threshold)
 
     region = resolve(mask)
+    locked_pixels = None
     if protected is not None:
-        region = region & ~resolve(protected)
+        locked_pixels = resolve(protected)
+        region = region & ~locked_pixels
 
-    image, patch = lock_arrays(
+    image, patch, proposed = lock_with_proposal(
         original_array,
         candidate_array,
         region,
+        protected=locked_pixels,
         feather=feather,
         match_color=match_color,
         min_change=min_change,
@@ -134,4 +162,4 @@ def lock_edit(
         provider=provider,
     )
     image.flags.writeable = False
-    return EditResult(image=image, original=original_array, patch=patch)
+    return EditResult(image=image, original=original_array, patch=patch, proposed_mask=proposed)
