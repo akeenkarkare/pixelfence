@@ -53,7 +53,9 @@ class EditProvider(Protocol):
 
 # name -> "module:factory". Factories are imported only when asked for, so the
 # core package never imports a model library.
-_PROVIDERS: dict[str, str] = {}
+_PROVIDERS: dict[str, str] = {
+    "qwen-local": "pixelfence.providers.qwen_local:create",
+}
 
 
 def register_provider(name: str, target: str) -> None:

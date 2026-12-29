@@ -1,6 +1,8 @@
 """Provider pipeline tests. FakeProvider is a test double, not an AI model."""
 
 import json
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -116,3 +118,13 @@ def test_cli_edit_needs_a_region(tmp_path):
         app, ["edit", str(source), "-i", "x", "--provider", "fake", "-o", str(tmp_path / "o.png")]
     )
     assert result.exit_code == 2
+
+
+def test_qwen_local_is_registered_without_importing_model_libraries():
+    assert "qwen-local" in provider_base.available_providers()
+    # Listing providers must not pull in torch or diffusers.
+    code = (
+        "import sys, pixelfence.providers.base as b; b.available_providers(); "
+        "sys.exit(any(m in sys.modules for m in ('torch', 'diffusers')))"
+    )
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0

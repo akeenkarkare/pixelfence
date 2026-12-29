@@ -20,6 +20,20 @@ dependencies = [
 mcp = [
     "mcp>=2.0,<3",
 ]
+# Local Qwen-Image-Edit provider. Install a CUDA build of torch first; the
+# model files (about 31 GB) are never downloaded automatically.
+qwen = [
+    "torch>=2.4",
+    "torchvision",
+    "diffusers>=0.36",
+    "transformers>=4.51",
+    "accelerate>=1.0",
+    "bitsandbytes>=0.45",
+    "gguf>=0.10",
+    "peft>=0.17",
+    "safetensors",
+    "huggingface_hub",
+]
 dev = [
     "mcp>=2.0,<3",
     "pytest>=8.0",
