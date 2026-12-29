@@ -49,8 +49,9 @@ array described in [`core/image.py`](src/pixelfence/core/image.py): EXIF
 orientation applied, no colour management, lossless PNG output.
 
 Pixel preservation is not semantic correctness. PixelFence proves what did not
-change; it does not yet check that the edit you wanted actually happened, and
-reports `semantic_verification: "not_verified"` to say so.
+change. Whether the edit you wanted actually happened is a separate question:
+the report says `semantic_verification: "not_verified"` unless you ask for the
+one check that exists, an OCR check for text edits (see below).
 
 ## Python
 
