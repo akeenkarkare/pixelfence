@@ -34,6 +34,10 @@ qwen = [
     "safetensors",
     "huggingface_hub",
 ]
+# Text check (--expect-text). Runs locally; the wheel includes its small models.
+ocr = [
+    "rapidocr-onnxruntime>=1.4",
+]
 dev = [
     "mcp>=2.0,<3",
     "pytest>=8.0",

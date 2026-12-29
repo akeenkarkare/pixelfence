@@ -174,6 +174,28 @@ Spill detection compares pixels. It ignores uniform colour drift and specks,
 and it does not know what a change means, so look at the proposal before
 accepting it.
 
+## Checking a text edit
+
+The fence proves *where* an edit landed, not *what* it says. For text edits
+you can state what the region should read, and an OCR engine reads the fenced
+result:
+
+```bash
+pip install "pixelfence[ocr]"
+pixelfence lock original.png candidate.png -o out.png --bbox 60,250,330,340 \
+    --expect-text "$39" --expect-absent "$49"
+```
+
+The report's `semantic_verification` becomes `text_verified` if the expected
+text was read in the region, `text_mismatch` if it was not (exit code 3; the
+image is still written), and stays `not_verified` if nothing could be read.
+With `pixelfence edit --attempts N`, a mismatch triggers another attempt.
+
+This checks characters only: whitespace is ignored, case is not. It says
+nothing about font, colour or layout, and OCR engines misread things. The
+default engine is [RapidOCR](https://github.com/RapidAI/RapidOCR) (Apache
+2.0), which runs locally on the CPU.
+
 ## Using an image model directly
 
 `pixelfence edit` asks a model for the edit and fences its output in one step:
@@ -247,7 +269,8 @@ Reproduce it with `python benchmarks/sequential_drift.py`; the numbers are in
 - Edits with side effects outside the region (an object's shadow or reflection)
   are cut off at the region edge. Spill detection reports this and proposes a
   larger region, but it is a pixel heuristic and can miss faint changes.
-- Nothing checks that the edit inside the region is what was asked for.
+- Only text edits can be checked against what was asked for, and only by OCR.
+  Nothing checks any other kind of edit.
 - CMYK, 16-bit greyscale, float and multi-frame images are rejected.
 
 ## Tests

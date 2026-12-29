@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import typer
 
+from .checks import get_reader, verify_text
 from .core import masks as mask_ops
 from .core.errors import PixelFenceError
 from .core.image import load_image, save_png
@@ -58,6 +59,30 @@ ThresholdOption = typer.Option(
 )
 
 
+ExpectTextOption = typer.Option(
+    None,
+    "--expect-text",
+    help="Text the edited region should read afterwards. Checked by OCR; exit code 3 if it does not.",
+)
+ExpectAbsentOption = typer.Option(
+    None, "--expect-absent", help="Text that must no longer be read in the region (with --expect-text)."
+)
+OcrOption = typer.Option("rapidocr", "--ocr", help="OCR engine for --expect-text.")
+
+
+def _text_exit(report: dict) -> None:
+    """Exit 3 when a requested text check did not pass. Outputs are already written."""
+    check = report.get("text_check")
+    if check is not None and check["status"] != "passed":
+        typer.secho(
+            f"text check {check['status']}: expected {check['expected']!r}, "
+            f"read {check['read']!r}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(3)
+
+
 ProposedMaskOption = typer.Option(
     None,
     "--proposed-mask",
@@ -87,6 +112,9 @@ def lock(
     patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .pfpatch file."),
     diff: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
     proposed_mask: Path | None = ProposedMaskOption,
+    expect_text: str | None = ExpectTextOption,
+    expect_absent: str | None = ExpectAbsentOption,
+    ocr: str = OcrOption,
     instruction: str = typer.Option("", "--instruction", help="Free-text note stored in the patch."),
 ) -> None:
     """Keep CANDIDATE inside the mask and ORIGINAL everywhere else."""
@@ -95,6 +123,9 @@ def lock(
         region = _build_mask(source.shape, mask, bbox, mask_threshold)
         if region is None:
             raise _fail("give at least one --mask or --bbox")
+        if expect_absent is not None and expect_text is None:
+            raise _fail("--expect-absent needs --expect-text")
+        reader = get_reader(ocr) if expect_text is not None else None
         protected = None
         if protect is not None:
             protected = mask_ops.load_mask(protect, shape=source.shape, threshold=mask_threshold)
@@ -108,6 +139,8 @@ def lock(
             min_change=min_change,
             instruction=instruction,
         )
+        if reader is not None:
+            verify_text(result, expect_text, reader, absent=expect_absent)
         result.save(output)
         if patch is not None:
             result.save_patch(patch)
@@ -118,6 +151,7 @@ def lock(
     except (PixelFenceError, FileNotFoundError) as exc:
         raise _fail(exc) from None
     typer.echo(json.dumps(result.report, indent=2))
+    _text_exit(result.report)
 
 
 @app.command()
@@ -246,10 +280,14 @@ def edit(
     patch: Path | None = typer.Option(None, "--patch", help="Write a reversible .pfpatch."),
     diff_out: Path | None = typer.Option(None, "--diff", help="Write a visual diff PNG."),
     proposed_mask: Path | None = ProposedMaskOption,
+    expect_text: str | None = ExpectTextOption,
+    expect_absent: str | None = ExpectAbsentOption,
+    ocr: str = OcrOption,
     attempts: int = typer.Option(
         1,
         "--attempts",
-        help="Ask the model again (up to this many times) if the region cuts its edit off.",
+        help="Ask the model again (up to this many times) if the region cuts its edit off "
+        "or --expect-text does not match.",
     ),
 ) -> None:
     """Have an image model make an edit, then keep it inside the region."""
@@ -258,6 +296,9 @@ def edit(
         region = _build_mask(image.shape, mask, bbox, mask_threshold)
         if region is None:
             raise _fail("give the editable region with --mask and/or --bbox")
+        if expect_absent is not None and expect_text is None:
+            raise _fail("--expect-absent needs --expect-text")
+        reader = get_reader(ocr) if expect_text is not None else None
         model = get_provider(provider, **_provider_options(option))
         result, candidate = generate_and_lock(
             image,
@@ -269,6 +310,9 @@ def edit(
             match_color=match_color,
             min_change=min_change,
             attempts=attempts,
+            expect_text=expect_text,
+            expect_absent=expect_absent,
+            text_reader=reader,
         )
         result.save(output)
         if proposed_mask is not None:
@@ -284,6 +328,7 @@ def edit(
     report = dict(result.report)
     report["raw_candidate"] = verify_images(image, candidate, region).to_dict()
     typer.echo(json.dumps(report, indent=2))
+    _text_exit(report)
 
 
 @app.command()

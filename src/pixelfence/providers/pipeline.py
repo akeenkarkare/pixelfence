@@ -5,10 +5,10 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from ..checks.text import TextReader, verify_text
 from ..core.errors import DimensionMismatchError
 from ..core.image import validate_image
 from ..core.masks import as_mask
-from ..core.spill import detect_spill
 from ..editor import EditResult, lock_with_proposal
 from .base import Candidate, EditProvider, ProviderError
 
@@ -55,6 +55,9 @@ def generate_and_lock(
     match_color: bool = False,
     min_change: int = 0,
     attempts: int = 1,
+    expect_text: str | None = None,
+    expect_absent: str | None = None,
+    text_reader: TextReader | None = None,
 ) -> tuple[EditResult, np.ndarray]:
     """Have ``provider`` make the edit, then keep it inside ``mask``.
 
@@ -63,6 +66,11 @@ def generate_and_lock(
     moved on by one each time if it has one. The attempt with the least cut-off
     change is kept and every attempt is listed in the report. The region is
     never enlarged; a larger one is only proposed.
+
+    With ``expect_text`` (and a ``text_reader``), the edited region of each
+    fenced attempt is read by OCR and an attempt that does not read as
+    expected is also retried. If no attempt passes, the best one is still
+    returned and its report says the text did not match.
 
     Returns the fenced result and the provider's raw candidate (after any
     requested resize), so the caller can see what the model did on its own.
@@ -73,6 +81,8 @@ def generate_and_lock(
     mask = as_mask(mask, original.shape)
     if not instruction.strip():
         raise ProviderError("an instruction is required")
+    if expect_text is not None and text_reader is None:
+        raise ProviderError("expect_text needs a text_reader (see pixelfence.checks.get_reader)")
     if isinstance(attempts, bool) or not isinstance(attempts, int) or not 1 <= attempts <= 8:
         raise ProviderError(f"attempts must be an integer from 1 to 8, got {attempts!r}")
 
@@ -86,31 +96,46 @@ def generate_and_lock(
                 provider.seed = first_seed + attempt
             candidate = provider.edit(original[..., :3], instruction, mask)
             image, notes = _fit_candidate(original, candidate, resize_candidate)
-            cut_off = detect_spill(original, image, mask)[0]["cut_off_pixels"]
-            tried.append({"attempt": attempt + 1, "cut_off_pixels": cut_off})
+            info = {
+                "name": candidate.provider,
+                "model": candidate.model,
+                **candidate.details,
+                **notes,
+            }
+            locked, patch, proposed = lock_with_proposal(
+                original,
+                image,
+                mask,
+                feather=feather,
+                match_color=match_color,
+                min_change=min_change,
+                instruction=instruction,
+                method="provider",
+                provider=info,
+            )
+            patch.verification["provider"] = info
+            result = EditResult(
+                image=locked, original=original, patch=patch, proposed_mask=proposed
+            )
+            cut_off = patch.verification["spill"]["cut_off_pixels"]
+            record = {"attempt": attempt + 1, "cut_off_pixels": cut_off}
             if seeded:
-                tried[-1]["seed"] = first_seed + attempt
-            if best is None or cut_off < best[0]:
-                best = (cut_off, attempt + 1, candidate, image, notes)
-            if cut_off == 0:
+                record["seed"] = first_seed + attempt
+            text_ok = True
+            if expect_text is not None:
+                check = verify_text(result, expect_text, text_reader, absent=expect_absent)
+                text_ok = check["status"] == "passed"
+                record["text_check"] = check["status"]
+                record["text_read"] = check["read"]
+            tried.append(record)
+            score = (not text_ok, cut_off)
+            if best is None or score < best[0]:
+                best = (score, attempt + 1, result, image)
+            if score == (False, 0):
                 break
     finally:
         if seeded:
             provider.seed = first_seed
-    _, chosen, candidate, image, notes = best
-    info = {"name": candidate.provider, "model": candidate.model, **candidate.details, **notes}
-    locked, patch, proposed = lock_with_proposal(
-        original,
-        image,
-        mask,
-        feather=feather,
-        match_color=match_color,
-        min_change=min_change,
-        instruction=instruction,
-        method="provider",
-        provider=info,
-    )
-    patch.verification["provider"] = info
-    patch.verification["attempts"] = {"allowed": attempts, "chosen": chosen, "tried": tried}
-    result = EditResult(image=locked, original=original, patch=patch, proposed_mask=proposed)
+    _, chosen, result, image = best
+    result.patch.verification["attempts"] = {"allowed": attempts, "chosen": chosen, "tried": tried}
     return result, image

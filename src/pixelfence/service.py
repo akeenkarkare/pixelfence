@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .checks.text import check_text, get_reader, semantic_status
 from .core import masks as mask_ops
 from .core.errors import ImageFormatError, InvalidMaskError
 from .core.image import save_png
@@ -164,6 +165,9 @@ class PixelFenceService:
         instruction: str = "",
         method: str = "external",
         output_path: str | None = None,
+        expect_text: str | None = None,
+        expect_absent: str | None = None,
+        text_reader: object | None = None,
     ) -> tuple[dict, np.ndarray, np.ndarray]:
         """Keep the candidate inside the region and the original elsewhere.
 
@@ -186,6 +190,19 @@ class PixelFenceService:
             instruction=instruction,
             method=method,
         )
+        text_warning = []
+        if expect_text is not None:
+            if text_reader is None:
+                text_reader = get_reader()
+            check = check_text(locked, mask, expect_text, text_reader, absent=expect_absent)
+            patch.verification["text_check"] = check
+            patch.verification["semantic_verification"] = semantic_status(check)
+            if check["status"] != "passed":
+                text_warning = [
+                    (f"Text check {check['status']}: expected {check['expected']!r} in the "
+                    f"edited region but OCR read {check['read']!r}. The image was still "
+                    "written; treat the edit as not confirmed.")
+                ]
         result_id = self.workspace.put(locked)
         edit_id = self.workspace.save_patch(patch)
         if target is not None:
@@ -203,7 +220,8 @@ class PixelFenceService:
             "warnings": list(seam_info["advice"])
             # Changes away from the region are the normal case being fenced out,
             # so only a cut-off edit is worth a warning.
-            + ([spill_info["advice"]] if spill_info["status"] == "cut_off" else []),
+            + ([spill_info["advice"]] if spill_info["status"] == "cut_off" else [])
+            + text_warning,
             "spill": spill_info,
             "proposed_boxes": [
                 d["box"] for d in spill_info["dependencies"] if d["in_proposal"]
