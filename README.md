@@ -50,8 +50,9 @@ orientation applied, no colour management, lossless PNG output.
 
 Pixel preservation is not semantic correctness. PixelFence proves what did not
 change. Whether the edit you wanted actually happened is a separate question:
-the report says `semantic_verification: "not_verified"` unless you ask for the
-one check that exists, an OCR check for text edits (see below).
+the report says `semantic_verification: "not_verified"` unless you ask for a
+check: an OCR check for text edits, or a vision model's opinion for anything
+else (both below). Only the OCR check is ever reported as verified.
 
 ## Python
 
@@ -191,6 +192,7 @@ The report's `semantic_verification` becomes `text_verified` if the expected
 text was read in the region, `text_mismatch` if it was not (exit code 3; the
 image is still written), and stays `not_verified` if nothing could be read.
 With `pixelfence edit --attempts N`, a mismatch triggers another attempt.
+(For edits that are not text, see `--judge` below.)
 
 This checks characters only: whitespace is ignored, case is not. It says
 nothing about font, colour or layout, and OCR engines misread things. The
@@ -226,6 +228,69 @@ It has been run on exactly one machine (Windows, RTX 4070 Laptop with 8 GB,
 32 GB RAM), where an edit took about 110 seconds. The model redraws the whole
 image at about one megapixel, so `--resize-candidate` is usually needed and
 `--match-color --min-change` usually helps.
+
+## Finding the region and judging the result
+
+With the `qwen-local` files installed, a vision model can do two more jobs. It
+is the Qwen2.5-VL model that already ships inside Qwen-Image-Edit as its text
+encoder, so there is nothing extra to fetch.
+
+**Suggest the region.** Instead of giving a box, let the model read the
+instruction and propose one:
+
+```bash
+pixelfence locate poster.png -i "Change the price from $49 to $39" --preview box.png
+pixelfence edit poster.png -i "Make the bottle red" --provider qwen-local \
+    --auto-region --judge --match-color --min-change 24 -o out.png
+```
+
+The box is the model's, padded a little, and the report records it under
+`auto_region` so you can see where the region came from. It is a suggestion:
+check `--preview` when it matters. If the edit turns out to be bigger than the
+box, spill detection says so, as with any region.
+
+**Give an opinion on the edit.** `--judge` (on `edit` and `lock`) shows the
+model the original and the fenced result and asks whether the instruction was
+carried out. The answer is stored as `model_judgement`, and
+`semantic_verification` becomes `model_judged_correct` or
+`model_judged_incorrect` (exit code 3). With `--attempts N`, an edit judged
+incorrect is tried again. This is an opinion, not verification: vision models
+miss details and tend to agree. An OCR text check, when you ask for one, takes
+priority over it.
+
+**Whole-image requests.** "Make it warmer" has no region. `--auto-region`
+recognises such requests and stops (exit code 4) rather than inventing a box.
+If that is what you want, say so with `--whole-image`, and list anything that
+must survive with `--keep-bbox x0,y0,x1,y1`:
+
+```bash
+pixelfence edit poster.png -i "Make the whole image warmer" --provider qwen-local \
+    --whole-image --keep-bbox 40,350,400,520 -o out.png
+```
+
+Kept boxes are restored exactly, which means they will look pasted in if the
+model changed everything around them. With no kept boxes nothing is protected
+and the fence only gives you a reversible patch.
+
+What has been tried, all on one synthetic poster with the 4-bit model:
+
+- Region suggestion picked the right element for 9 of 11 local instructions. It
+  found nothing for "add a straw to the bottle" and picked the title instead of
+  the bottle's label for "make the bottle label say AQUA". Two whole-image
+  requests were both recognised.
+- The judge answered correctly on 16 of 16 cases built from the benchmark
+  images: 6 edits that were made, 6 that were not, 4 where a different edit was
+  asked for than the one shown.
+- Three end-to-end edits ran (a price change, "make the bottle red", and a
+  whole-image warm-up with two kept boxes). In the last one the model redrew
+  the scene as a sunset photograph with a different bottle, and the judge still
+  said yes. Treat a yes as weak evidence.
+
+These helpers are in the CLI and the Python API (`pixelfence.vision`), not in
+the MCP server: an MCP host is usually a vision model itself and can do both
+jobs with the tools it already has. Each use loads the model (about 6 GB of
+video memory, 30 to 40 seconds), so an `edit --auto-region --judge` takes about
+three minutes on the test machine.
 
 ## Patches
 
@@ -303,8 +368,11 @@ PixelFence) show how the two pipelines behave and nothing about a real model.
 - Edits with side effects outside the region (an object's shadow or reflection)
   are cut off at the region edge. Spill detection reports this and proposes a
   larger region, but it is a pixel heuristic and can miss faint changes.
-- Only text edits can be checked against what was asked for, and only by OCR.
-  Nothing checks any other kind of edit.
+- Only text edits can be verified against what was asked for, and only by OCR.
+  For other edits there is a vision model's opinion (`--judge`), which is not
+  verification and has only been tried on one synthetic poster.
+- Region suggestion (`--auto-region`) returns one box. It does not handle
+  requests that need several separate regions, and it can pick the wrong thing.
 - CMYK, 16-bit greyscale, float and multi-frame images are rejected.
 
 ## Tests

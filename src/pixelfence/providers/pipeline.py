@@ -10,6 +10,8 @@ from ..core.errors import DimensionMismatchError
 from ..core.image import validate_image
 from ..core.masks import as_mask
 from ..editor import EditResult, lock_with_proposal
+from ..vision.base import VisionModel, release
+from ..vision.judge import record_judgement
 from .base import Candidate, EditProvider, ProviderError
 
 
@@ -58,6 +60,7 @@ def generate_and_lock(
     expect_text: str | None = None,
     expect_absent: str | None = None,
     text_reader: TextReader | None = None,
+    judge_model: VisionModel | None = None,
 ) -> tuple[EditResult, np.ndarray]:
     """Have ``provider`` make the edit, then keep it inside ``mask``.
 
@@ -71,6 +74,11 @@ def generate_and_lock(
     fenced attempt is read by OCR and an attempt that does not read as
     expected is also retried. If no attempt passes, the best one is still
     returned and its report says the text did not match.
+
+    With ``judge_model``, a vision model is shown the original and each fenced
+    attempt and asked whether the instruction was carried out. An attempt it
+    judges incorrect is retried too. Its answer is an opinion and is recorded
+    as one (see :mod:`pixelfence.vision.judge`).
 
     Returns the fenced result and the provider's raw candidate (after any
     requested resize), so the caller can see what the model did on its own.
@@ -94,6 +102,7 @@ def generate_and_lock(
         for attempt in range(attempts):
             if seeded:
                 provider.seed = first_seed + attempt
+            release(judge_model)  # the two models may not fit in memory together
             candidate = provider.edit(original[..., :3], instruction, mask)
             image, notes = _fit_candidate(original, candidate, resize_candidate)
             info = {
@@ -127,11 +136,17 @@ def generate_and_lock(
                 text_ok = check["status"] == "passed"
                 record["text_check"] = check["status"]
                 record["text_read"] = check["read"]
+            judged_ok = True
+            if judge_model is not None:
+                release(provider)
+                opinion = record_judgement(result, instruction, judge_model)
+                judged_ok = opinion["verdict"] != "no"
+                record["model_judgement"] = opinion["verdict"]
             tried.append(record)
-            score = (not text_ok, cut_off)
+            score = (not text_ok, not judged_ok, cut_off)
             if best is None or score < best[0]:
                 best = (score, attempt + 1, result, image)
-            if score == (False, 0):
+            if score == (False, False, 0):
                 break
     finally:
         if seeded:

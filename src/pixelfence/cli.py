@@ -18,6 +18,7 @@ from .core.verification import diff_image
 from .core.verification import verify as verify_images
 from .editor import lock_edit
 from .providers import available_providers, generate_and_lock, get_provider
+from .vision import find_region, get_vision_model, record_judgement
 
 app = typer.Typer(
     add_completion=False,
@@ -70,6 +71,23 @@ ExpectAbsentOption = typer.Option(
 OcrOption = typer.Option("rapidocr", "--ocr", help="OCR engine for --expect-text.")
 
 
+VisionOption = typer.Option(
+    "qwen-local", "--vision", help="Vision model for --auto-region, --judge and `locate`."
+)
+
+
+def _judge_exit(report: dict) -> None:
+    """Exit 3 when a requested model judgement said the edit was not made."""
+    opinion = report.get("model_judgement")
+    if opinion is not None and opinion["verdict"] == "no":
+        typer.secho(
+            f"the vision model judged the edit incorrect: {opinion['reason'] or 'no reason given'}",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(3)
+
+
 def _text_exit(report: dict) -> None:
     """Exit 3 when a requested text check did not pass. Outputs are already written."""
     check = report.get("text_check")
@@ -116,6 +134,13 @@ def lock(
     expect_absent: str | None = ExpectAbsentOption,
     ocr: str = OcrOption,
     instruction: str = typer.Option("", "--instruction", help="Free-text note stored in the patch."),
+    judge: bool = typer.Option(
+        False,
+        "--judge",
+        help="Ask a vision model whether --instruction was carried out. An opinion, not "
+        "verification; exit code 3 if it says no.",
+    ),
+    vision: str = VisionOption,
 ) -> None:
     """Keep CANDIDATE inside the mask and ORIGINAL everywhere else."""
     try:
@@ -125,6 +150,8 @@ def lock(
             raise _fail("give at least one --mask or --bbox")
         if expect_absent is not None and expect_text is None:
             raise _fail("--expect-absent needs --expect-text")
+        if judge and not instruction.strip():
+            raise _fail("--judge needs --instruction (what the edit was meant to do)")
         reader = get_reader(ocr) if expect_text is not None else None
         protected = None
         if protect is not None:
@@ -141,6 +168,8 @@ def lock(
         )
         if reader is not None:
             verify_text(result, expect_text, reader, absent=expect_absent)
+        if judge:
+            record_judgement(result, instruction, get_vision_model(vision))
         result.save(output)
         if patch is not None:
             result.save_patch(patch)
@@ -152,6 +181,7 @@ def lock(
         raise _fail(exc) from None
     typer.echo(json.dumps(result.report, indent=2))
     _text_exit(result.report)
+    _judge_exit(result.report)
 
 
 @app.command()
@@ -287,17 +317,62 @@ def edit(
         1,
         "--attempts",
         help="Ask the model again (up to this many times) if the region cuts its edit off "
-        "or --expect-text does not match.",
+        "or a requested check (--expect-text, --judge) does not pass.",
     ),
+    auto_region: bool = typer.Option(
+        False,
+        "--auto-region",
+        help="Let a vision model suggest the region from the instruction (instead of "
+        "--mask/--bbox). The suggestion is recorded in the report.",
+    ),
+    whole_image: bool = typer.Option(
+        False,
+        "--whole-image",
+        help="The request applies to the whole image: every pixel may change except "
+        "--keep-bbox areas.",
+    ),
+    keep_bbox: list[str] | None = typer.Option(
+        None, "--keep-bbox", help="With --whole-image: rectangle x0,y0,x1,y1 that must not change. Repeatable."
+    ),
+    judge: bool = typer.Option(
+        False,
+        "--judge",
+        help="Ask a vision model whether the instruction was carried out. An opinion, not "
+        "verification; exit code 3 if it says no.",
+    ),
+    vision: str = VisionOption,
 ) -> None:
     """Have an image model make an edit, then keep it inside the region."""
     try:
         image = load_image(original)
         region = _build_mask(image.shape, mask, bbox, mask_threshold)
-        if region is None:
-            raise _fail("give the editable region with --mask and/or --bbox")
+        if sum([region is not None, auto_region, whole_image]) > 1:
+            raise _fail("use only one of --mask/--bbox, --auto-region and --whole-image")
+        if keep_bbox and not whole_image:
+            raise _fail("--keep-bbox needs --whole-image")
         if expect_absent is not None and expect_text is None:
             raise _fail("--expect-absent needs --expect-text")
+        looker = get_vision_model(vision) if (auto_region or judge) else None
+        found = None
+        if whole_image:
+            region = np.ones(image.shape[:2], dtype=bool)
+            for text in keep_bbox or []:
+                region &= ~mask_ops.from_bbox(image.shape, _parse_bbox(text))
+        elif auto_region:
+            found = find_region(image, instruction, looker)
+            if found["scope"] != "region":
+                typer.echo(json.dumps({"auto_region": found}, indent=2))
+                hint = (
+                    "it reads as a change to the whole image, which a region cannot fence. "
+                    "Use --whole-image (with --keep-bbox for anything that must stay)"
+                    if found["scope"] == "whole_image"
+                    else "give the region yourself with --bbox or --mask"
+                )
+                typer.secho(f"no region was suggested: {hint}", fg=typer.colors.RED, err=True)
+                raise typer.Exit(4)
+            region = mask_ops.from_bbox(image.shape, tuple(found["box"]))
+        if region is None:
+            raise _fail("give the editable region with --mask, --bbox, --auto-region or --whole-image")
         reader = get_reader(ocr) if expect_text is not None else None
         model = get_provider(provider, **_provider_options(option))
         result, candidate = generate_and_lock(
@@ -313,7 +388,20 @@ def edit(
             expect_text=expect_text,
             expect_absent=expect_absent,
             text_reader=reader,
+            judge_model=looker if judge else None,
         )
+        if found is not None:
+            result.patch.verification["auto_region"] = found
+        if whole_image:
+            kept = int((~region).sum())
+            result.patch.verification["whole_image"] = {
+                "kept_pixels": kept,
+                "note": (
+                    "The whole image was open to change"
+                    + (" except the --keep-bbox areas." if kept else
+                       ", so nothing was protected. The patch still makes it reversible.")
+                ),
+            }
         result.save(output)
         if proposed_mask is not None:
             result.save_proposed_mask(proposed_mask)
@@ -329,6 +417,38 @@ def edit(
     report["raw_candidate"] = verify_images(image, candidate, region).to_dict()
     typer.echo(json.dumps(report, indent=2))
     _text_exit(report)
+    _judge_exit(report)
+
+
+@app.command()
+def locate(
+    image: Path = typer.Argument(..., help="The image to look at."),
+    instruction: str = typer.Option(..., "--instruction", "-i", help="The edit you want."),
+    vision: str = VisionOption,
+    margin: int | None = typer.Option(
+        None, "--margin", help="Pixels added around the model's box. Default: 8 plus 10% of its short side."
+    ),
+    preview: Path | None = typer.Option(
+        None, "--preview", help="Write the image with the suggested box drawn on it."
+    ),
+) -> None:
+    """Suggest the region an edit needs. Exit code 4 if no box is suggested."""
+    try:
+        source = load_image(image)
+        found = find_region(source, instruction, get_vision_model(vision), margin=margin)
+        if preview is not None and found["scope"] == "region":
+            from PIL import Image, ImageDraw
+
+            picture = Image.fromarray(source[..., :3], "RGB")
+            x0, y0, x1, y1 = found["box"]
+            draw = ImageDraw.Draw(picture)
+            draw.rectangle((x0, y0, x1 - 1, y1 - 1), outline=(255, 0, 255), width=3)
+            save_png(np.asarray(picture), preview)
+    except (PixelFenceError, FileNotFoundError) as exc:
+        raise _fail(exc) from None
+    typer.echo(json.dumps(found, indent=2))
+    if found["scope"] != "region":
+        raise typer.Exit(4)
 
 
 @app.command()

@@ -163,6 +163,17 @@ class QwenLocalProvider:
         self._pipe = pipe
         return pipe
 
+    def release(self) -> None:
+        """Free the video memory, so another model can use it."""
+        self._pipe = None
+        gc.collect()
+        try:
+            import torch
+
+            torch.cuda.empty_cache()
+        except ImportError:
+            pass
+
     def edit(
         self, image: np.ndarray, instruction: str, mask: np.ndarray | None = None
     ) -> Candidate:
