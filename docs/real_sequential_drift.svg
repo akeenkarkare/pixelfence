@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" role="img" aria-label="Real-model benchmark: mean error of pixels nobody asked to change, after each of 6 sequential edits. Unconstrained chain reaches 24.6 levels; with PixelFence it stays at 0.">
+<rect width="760" height="420" rx="8" fill="#ffffff"/>
+<text x="56" y="34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="600" fill="#191919">Drift in pixels nobody asked to change</text>
+<text x="56" y="56" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#666666">Qwen-Image-Edit-2511 run locally, 6 sequential edits. Mean error versus the original, in levels (0 to 255).</text>
+<line x1="56" x2="560" y1="364.0" y2="364.0" stroke="#c2c2c2"/>
+<text x="46" y="368.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">0</text>
+<line x1="56" x2="560" y1="310.4" y2="310.4" stroke="#e7e7e7"/>
+<text x="46" y="314.4" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">5</text>
+<line x1="56" x2="560" y1="256.8" y2="256.8" stroke="#e7e7e7"/>
+<text x="46" y="260.8" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">10</text>
+<line x1="56" x2="560" y1="203.2" y2="203.2" stroke="#e7e7e7"/>
+<text x="46" y="207.2" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">15</text>
+<line x1="56" x2="560" y1="149.6" y2="149.6" stroke="#e7e7e7"/>
+<text x="46" y="153.6" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">20</text>
+<line x1="56" x2="560" y1="96.0" y2="96.0" stroke="#e7e7e7"/>
+<text x="46" y="100.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="end">25</text>
+<text x="56.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<text x="140.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<text x="224.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<text x="308.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">3</text>
+<text x="392.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">4</text>
+<text x="476.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">5</text>
+<text x="560.0" y="384" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">6</text>
+<text x="308.0" y="406" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" fill="#666666" text-anchor="middle">Edits applied</text>
+<path d="M56.0,364.0 L140.0,351.7 L224.0,340.4 L308.0,246.2 L392.0,159.6 L476.0,124.8 L560.0,100.4" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="100.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="572.0" y="104.4" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#191919"><tspan font-weight="600">24.6</tspan> Unconstrained</text>
+<path d="M56.0,364.0 L140.0,364.0 L224.0,364.0 L308.0,364.0 L392.0,364.0 L476.0,364.0 L560.0,364.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.0" cy="364.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="572.0" y="358.0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#191919"><tspan font-weight="600">0.0</tspan> With PixelFence</text>
+</svg>

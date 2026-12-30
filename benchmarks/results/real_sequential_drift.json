@@ -1,0 +1,500 @@
+{
+  "benchmark": "real_sequential_drift",
+  "settings": {
+    "seed": 0,
+    "image_size": [
+      1280,
+      800
+    ],
+    "fenced_attempts_allowed": 2,
+    "lock_options": {
+      "match_color": true,
+      "min_change": 24
+    },
+    "clear_change_threshold": 24
+  },
+  "measured_over": "pixels outside all requested edit boxes",
+  "untouched_pixels": 765000,
+  "edits": [
+    {
+      "name": "price",
+      "box": [
+        40,
+        350,
+        400,
+        520
+      ],
+      "instruction": "Change the price from \"$49\" to \"$39\". Keep everything else exactly the same.",
+      "new": "$39"
+    },
+    {
+      "name": "title",
+      "box": [
+        40,
+        130,
+        800,
+        250
+      ],
+      "instruction": "Change the text \"Glass water bottle\" to \"Steel water bottle\". Keep everything else exactly the same.",
+      "new": "Steel"
+    },
+    {
+      "name": "badge",
+      "box": [
+        1030,
+        10,
+        1230,
+        80
+      ],
+      "instruction": "Change the word \"NEW\" in the orange badge to \"SALE\". Keep everything else exactly the same.",
+      "new": "SALE"
+    },
+    {
+      "name": "button",
+      "box": [
+        50,
+        600,
+        370,
+        700
+      ],
+      "instruction": "Change the button text from \"Buy now\" to \"Order now\". Keep everything else exactly the same.",
+      "new": "Order"
+    },
+    {
+      "name": "footer",
+      "box": [
+        40,
+        735,
+        560,
+        795
+      ],
+      "instruction": "Change \"Free shipping over $25\" to \"Free shipping over $30\". Keep everything else exactly the same.",
+      "new": "$30"
+    },
+    {
+      "name": "capacity",
+      "box": [
+        40,
+        260,
+        460,
+        330
+      ],
+      "instruction": "Change the text \"750 ml capacity\" to \"500 ml capacity\". Keep everything else exactly the same.",
+      "new": "500"
+    }
+  ],
+  "steps": [
+    {
+      "edits_applied": 0,
+      "unconstrained": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0
+      }
+    },
+    {
+      "edits_applied": 1,
+      "edit": "price",
+      "unconstrained": {
+        "mean_abs_error": 1.15,
+        "max_abs_error": 101,
+        "changed_percent": 97.2046,
+        "clearly_changed_percent": 0.1454,
+        "edits_reading_as_requested": {
+          "passed": 1,
+          "of": 1,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            }
+          }
+        }
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0,
+        "edits_reading_as_requested": {
+          "passed": 1,
+          "of": 1,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            }
+          }
+        },
+        "outside_mask_changed_pixels": 0,
+        "spill": "detached_changes",
+        "semantic_verification": "text_verified",
+        "attempts_used": 1,
+        "attempt_chosen": 1
+      }
+    },
+    {
+      "edits_applied": 2,
+      "edit": "title",
+      "unconstrained": {
+        "mean_abs_error": 2.1977,
+        "max_abs_error": 132,
+        "changed_percent": 99.6046,
+        "clearly_changed_percent": 0.4346,
+        "edits_reading_as_requested": {
+          "passed": 2,
+          "of": 2,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": " Steel water bottle"
+            }
+          }
+        }
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0,
+        "edits_reading_as_requested": {
+          "passed": 2,
+          "of": 2,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": " Steel water bottle"
+            }
+          }
+        },
+        "outside_mask_changed_pixels": 0,
+        "spill": "detached_changes",
+        "semantic_verification": "text_verified",
+        "attempts_used": 1,
+        "attempt_chosen": 1
+      }
+    },
+    {
+      "edits_applied": 3,
+      "edit": "badge",
+      "unconstrained": {
+        "mean_abs_error": 10.9889,
+        "max_abs_error": 247,
+        "changed_percent": 99.575,
+        "clearly_changed_percent": 10.0953,
+        "edits_reading_as_requested": {
+          "passed": 3,
+          "of": 3,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39i"
+            },
+            "title": {
+              "status": "passed",
+              "read": "\u54c1 Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "SALE"
+            }
+          }
+        }
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0,
+        "edits_reading_as_requested": {
+          "passed": 3,
+          "of": 3,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": " Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "SALE"
+            }
+          }
+        },
+        "outside_mask_changed_pixels": 0,
+        "spill": "detached_changes",
+        "semantic_verification": "text_verified",
+        "attempts_used": 1,
+        "attempt_chosen": 1
+      }
+    },
+    {
+      "edits_applied": 4,
+      "edit": "button",
+      "unconstrained": {
+        "mean_abs_error": 19.0687,
+        "max_abs_error": 247,
+        "changed_percent": 99.9352,
+        "clearly_changed_percent": 15.892,
+        "edits_reading_as_requested": {
+          "passed": 4,
+          "of": 4,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39:"
+            },
+            "title": {
+              "status": "passed",
+              "read": "Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "\u53e3 SALE"
+            },
+            "button": {
+              "status": "passed",
+              "read": "Order now"
+            }
+          }
+        }
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0,
+        "edits_reading_as_requested": {
+          "passed": 4,
+          "of": 4,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": " Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "SALE"
+            },
+            "button": {
+              "status": "passed",
+              "read": "Order now"
+            }
+          }
+        },
+        "outside_mask_changed_pixels": 0,
+        "spill": "contained",
+        "semantic_verification": "text_verified",
+        "attempts_used": 1,
+        "attempt_chosen": 1
+      }
+    },
+    {
+      "edits_applied": 5,
+      "edit": "footer",
+      "unconstrained": {
+        "mean_abs_error": 22.3093,
+        "max_abs_error": 247,
+        "changed_percent": 99.9306,
+        "clearly_changed_percent": 19.1305,
+        "edits_reading_as_requested": {
+          "passed": 5,
+          "of": 5,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": "Steel water bottle \u4e00"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "\u53e3 \u53e3 \u4e00 SALE"
+            },
+            "button": {
+              "status": "passed",
+              "read": "Order now"
+            },
+            "footer": {
+              "status": "passed",
+              "read": "Free shipping over $30 \u4e8c"
+            }
+          }
+        }
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0,
+        "edits_reading_as_requested": {
+          "passed": 5,
+          "of": 5,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": " Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "SALE"
+            },
+            "button": {
+              "status": "passed",
+              "read": "Order now"
+            },
+            "footer": {
+              "status": "passed",
+              "read": "Free shipping   over $30"
+            }
+          }
+        },
+        "outside_mask_changed_pixels": 0,
+        "spill": "detached_changes",
+        "semantic_verification": "text_verified",
+        "attempts_used": 1,
+        "attempt_chosen": 1
+      }
+    },
+    {
+      "edits_applied": 6,
+      "edit": "capacity",
+      "unconstrained": {
+        "mean_abs_error": 24.5922,
+        "max_abs_error": 247,
+        "changed_percent": 99.9251,
+        "clearly_changed_percent": 22.0323,
+        "edits_reading_as_requested": {
+          "passed": 6,
+          "of": 6,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": "Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "\u53e3 R SALE"
+            },
+            "button": {
+              "status": "passed",
+              "read": "Order now"
+            },
+            "footer": {
+              "status": "passed",
+              "read": "Free shipping  over $30"
+            },
+            "capacity": {
+              "status": "passed",
+              "read": "500 ml Icapacity: \u76ee \u56fd ="
+            }
+          }
+        }
+      },
+      "fenced": {
+        "mean_abs_error": 0.0,
+        "max_abs_error": 0,
+        "changed_percent": 0.0,
+        "clearly_changed_percent": 0.0,
+        "edits_reading_as_requested": {
+          "passed": 6,
+          "of": 6,
+          "regions": {
+            "price": {
+              "status": "passed",
+              "read": "$39"
+            },
+            "title": {
+              "status": "passed",
+              "read": " Steel water bottle"
+            },
+            "badge": {
+              "status": "passed",
+              "read": "SALE"
+            },
+            "button": {
+              "status": "passed",
+              "read": "Order now"
+            },
+            "footer": {
+              "status": "passed",
+              "read": "Free shipping   over $30"
+            },
+            "capacity": {
+              "status": "passed",
+              "read": "500 mlc Icapacity"
+            }
+          }
+        },
+        "outside_mask_changed_pixels": 0,
+        "spill": "detached_changes",
+        "semantic_verification": "text_verified",
+        "attempts_used": 1,
+        "attempt_chosen": 1
+      }
+    }
+  ],
+  "bystander_text": {
+    "brand": {
+      "expected": "AQUA",
+      "unconstrained": {
+        "status": "passed",
+        "read": "AQUA: LD"
+      },
+      "fenced": {
+        "status": "passed",
+        "read": "AQUA"
+      }
+    },
+    "fine print": {
+      "expected": "Dishwasher safe. Two year warranty.",
+      "unconstrained": {
+        "status": "passed",
+        "read": "\u56de Dishwasher safe. Two year warranty."
+      },
+      "fenced": {
+        "status": "passed",
+        "read": "Dishwasher safe. Two year warranty."
+      }
+    }
+  },
+  "model": {
+    "name": "Qwen-Image-Edit-2511, Q4_K_M GGUF, Lightning 4-step LoRA, run locally",
+    "steps": 4,
+    "model_calls": 12,
+    "mean_seconds_per_call": 106.5,
+    "ocr_engine": "rapidocr"
+  }
+}

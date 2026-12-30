@@ -132,7 +132,7 @@ _RAW, _FENCED = "#257de0", "#f47230"
 _FONT = 'font-family="system-ui, -apple-system, Segoe UI, sans-serif"'
 
 
-def chart_svg(results: dict) -> str:
+def chart_svg(results: dict, label: str = "Simulated benchmark", source: str = "Simulated model") -> str:
     steps = results["steps"]
     raw = [s["unconstrained"]["mean_abs_error"] for s in steps]
     fenced = [s["fenced"]["mean_abs_error"] for s in steps]
@@ -155,14 +155,14 @@ def chart_svg(results: dict) -> str:
 
     out = [
         (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" '
-        f'height="{h}" role="img" aria-label="Simulated benchmark: mean error of pixels '
+        f'height="{h}" role="img" aria-label="{label}: mean error of pixels '
         f"nobody asked to change, after each of {n} sequential edits. Unconstrained chain "
         f'reaches {raw[-1]:.1f} levels; with PixelFence it stays at {fenced[-1]:.0f}.">'),
         f'<rect width="{w}" height="{h}" rx="8" fill="#ffffff"/>',
         (f'<text x="{left}" y="34" {_FONT} font-size="17" font-weight="600" fill="{_INK}">'
         "Drift in pixels nobody asked to change</text>"),
         (f'<text x="{left}" y="56" {_FONT} font-size="13" fill="{_MUTED}">'
-        f"Simulated model, {n} sequential edits. Mean error versus the original, "
+        f"{source}, {n} sequential edits. Mean error versus the original, "
         "in levels (0 to 255).</text>"),
     ]
     for tick in range(0, y_max + 1, 5):
@@ -175,7 +175,7 @@ def chart_svg(results: dict) -> str:
             f'<text x="{left - 10}" y="{y + 4:.1f}" {_FONT} font-size="12" fill="{_MUTED}" '
             f'text-anchor="end">{tick}</text>'
         )
-    for i in range(0, n + 1, 2):
+    for i in range(0, n + 1, 2 if n > 6 else 1):
         out.append(
             f'<text x="{px(i):.1f}" y="{top + ph + 20}" {_FONT} font-size="12" fill="{_MUTED}" '
             f'text-anchor="middle">{i}</text>'

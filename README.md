@@ -237,29 +237,62 @@ reverts to it bit for bit.
 
 ## Benchmark: sequential edits
 
-![Line chart from a simulated benchmark: after 10 sequential edits the unconstrained chain's untouched pixels are off by a mean of 7.9 levels; with PixelFence the error stays at 0](docs/sequential_drift.svg)
+### With a real model
 
-Ten small edits are applied one after another, and the chart tracks the pixels
-that no edit asked to change.
+![Top row: the original poster, the unconstrained chain after six edits covered in coloured artifacts, and the PixelFence chain looking clean. Bottom row: difference maps; the unconstrained one is bright almost everywhere, the PixelFence one only inside the six edited boxes](docs/real_sequential_drift.png)
 
-| After 10 edits, pixels outside every edit box | Mean error (0 to 255) | Largest error | Pixels changed |
+Six small text edits ("change $49 to $39", "change NEW to SALE", ...) are applied
+one after another to a synthetic poster by Qwen-Image-Edit-2511 running locally.
+One chain feeds each model output straight into the next edit. The other fences
+each output first. Same model, same settings, same seed.
+
+![Line chart: mean error of pixels nobody asked to change, after each of 6 sequential edits by Qwen-Image-Edit-2511. The unconstrained chain reaches 24.6 levels; with PixelFence it stays at 0](docs/real_sequential_drift.svg)
+
+| Pixels outside every edit box, versus the original | After 1 edit | After 3 | After 6 |
 |---|---|---|---|
-| Unconstrained: each output feeds the next edit | 7.88 | 28 | 100% |
-| With PixelFence | 0 | 0 | 0% |
+| Unconstrained: mean error (0 to 255) | 1.15 | 10.99 | 24.59 |
+| Unconstrained: pixels off by more than 24 levels | 0.1% | 10.1% | 22.0% |
+| With PixelFence: mean error | 0 | 0 | 0 |
+| With PixelFence: pixels changed | 0 | 0 | 0 |
+
+In both chains OCR read all six edits as requested at every step, and still
+read the two lines of text that no edit touched. So the model did what it was
+asked each time; the damage in the unconstrained chain is everything else.
 
 Read this for what it is:
 
-- **The model is simulated.** [`benchmarks/sequential_drift.py`](benchmarks/sequential_drift.py)
-  stands in for an image model with a function that makes the requested change
-  and adds noise of up to 2 levels and a colour drift of 1 level per edit. Those
-  sizes are assumptions, not measurements of any real model, so the 7.88 says
-  nothing about how much a particular model drifts.
-- **The zero is by construction.** It is the guarantee above, shown over a
-  chain of edits. It would be zero for any model.
-- No benchmark against real image models has been run yet.
+- **One model, one configuration, one image, one seed.** The model is a 4-bit
+  quantised build with a 4-step distillation LoRA, which is what fits an 8 GB
+  GPU. The full-precision model at 40 steps may well drift less, and other
+  models will differ. This was not tested.
+- **Feeding outputs back in is the worst case.** After one edit the drift is
+  hard to see (mean error 1.15). It compounds because each edit starts from the
+  last one's output.
+- **The zero is by construction.** It is the guarantee above and would be zero
+  for any model.
+- **The fenced edits were locked with `match_color` and `min_change=24`**, the
+  settings that hide the box edge on a flat poster. A photograph may need
+  different ones.
+- **The retry never fired.** Every fenced edit passed its text check on the
+  first attempt, so this run says nothing about retries.
+- **The poster is synthetic** (flat colours, one clean font), which is easy for
+  both the model and the OCR check.
 
-Reproduce it with `python benchmarks/sequential_drift.py`; the numbers are in
-[`benchmarks/results/sequential_drift.json`](benchmarks/results/sequential_drift.json).
+Reproduce it with `python benchmarks/real_sequential_drift.py` (needs the
+`qwen` and `ocr` extras and the model files; 12 model calls, about 107 seconds
+each on an RTX 4070 laptop GPU). The numbers are in
+[`benchmarks/results/real_sequential_drift.json`](benchmarks/results/real_sequential_drift.json).
+
+### With a simulated model
+
+![Line chart from a simulated benchmark: after 10 sequential edits the unconstrained chain's untouched pixels are off by a mean of 7.9 levels; with PixelFence the error stays at 0](docs/sequential_drift.svg)
+
+[`benchmarks/sequential_drift.py`](benchmarks/sequential_drift.py) runs the same
+comparison with no AI model, so it works anywhere and in CI. A function stands
+in for the model: it makes the requested change and adds noise of up to 2
+levels and a colour drift of 1 level per edit. Those sizes are assumptions, not
+measurements, so its numbers (mean error 7.88 after 10 edits against 0 with
+PixelFence) show how the two pipelines behave and nothing about a real model.
 
 ## Known limitations
 
