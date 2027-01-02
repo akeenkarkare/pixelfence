@@ -17,13 +17,36 @@ restores every other pixel from the original, and gives you a report proving
 it. It works with an edit from any tool, and ships as an MCP server so an
 agent can fence its own edits.
 
-> Status: early, and not yet on PyPI. There is no AI in this package: it does
-> not generate edits or find regions for you.
+> Status: early, and not yet on PyPI. The core (fence, verify, undo) uses no AI
+> and needs no model. Everything that uses a model is optional, runs locally,
+> and is reported as an estimate or opinion, never as proof.
+
+## What it does today
+
+| You want | PixelFence gives you | How sure it is |
+|---|---|---|
+| Nothing outside my region changes | The fence: the model's output inside the region, the original everywhere else | Exact. Checked pixel by pixel on every run |
+| Undo an edit | A reversible patch file | Exact |
+| Know if the edit was cut off or leaked elsewhere | Spill detection, with a proposed larger region that is never applied for you | Pixel heuristic |
+| Know if a text edit says the right thing | An OCR check of the region | Reads characters, not appearance |
+| Not draw the region myself | `--auto-region`: a vision model suggests the box | A suggestion; it can pick the wrong thing |
+| A region shaped like the object, not a rectangle | `--shape object`: a segmentation model outlines it | An estimate; only ever narrows your region |
+| Know if a non-text edit was made | `--judge`: a vision model's opinion | Weak evidence; it tends to agree |
+| A better result when the first try fails | `--attempts`: asks the model again and keeps the best | Uses the checks above |
+| Use it from an agent | An MCP server with the fence, verify, diff and undo tools | Same guarantee |
+
+What the evidence is, so far: with a real local model (Qwen-Image-Edit), six
+edits in a row on a synthetic poster left 22% of the untouched area clearly
+changed when the model ran alone, and 0 pixels changed with the fence. On six
+edits of four small photographs, no pixel outside the region changed, and four
+of the six results look clean with object-shaped regions. That is one model,
+one seed and small images: enough to show the idea works, not enough to call
+it robust. Details and limits are in the sections below.
 
 ## Quick start
 
 ```bash
-git clone <this repository>
+git clone https://github.com/akeenkarkare/pixelfence
 cd pixelfence
 pip install -e ".[mcp]"
 
@@ -330,6 +353,11 @@ notch in the table where the shuttle's base was. No outline can fix an edit
 the model got wrong. In all twelve results no pixel outside the region
 changed. Every photo came back from the model at a different size and needed
 `--resize-candidate`.
+
+Asking again helped in that last case. Run with `--attempts 3`, the model's
+first and third tries were cut off at the region's edge by about 12,700 pixels
+each and the second by 528; PixelFence kept the second, in which the shuttle
+is gone and the table is intact. That is one example, not a rate.
 
 ## Patches
 
