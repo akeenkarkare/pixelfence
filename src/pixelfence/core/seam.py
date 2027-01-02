@@ -19,6 +19,7 @@ from .masks import _check_radius, as_mask, dilate, erode
 
 SUBSTANTIAL_DIFF = 24  # levels (of 255) beyond which a pixel clearly changed
 DEFAULT_BAND = 8
+MIN_CALM_SHARE = 0.25  # of the surrounding band that must be unedited to measure drift
 
 
 def _inputs(original: np.ndarray, candidate: np.ndarray, mask: object):
@@ -51,7 +52,9 @@ def estimate_color_offset(
 
     Outside the mask the content is supposed to be the same in both images, so
     the median difference there is drift rather than edit. Alpha is never
-    corrected. Returns zeros if the mask leaves no surrounding pixels.
+    corrected. Surrounding pixels that clearly changed are edits, not drift, and
+    are left out. Returns zeros if the mask leaves no surrounding pixels or too
+    few of them are unedited to measure drift from.
     """
     original, candidate, m = _inputs(original, candidate, mask)
     channels = original.shape[2]
@@ -59,7 +62,13 @@ def estimate_color_offset(
     if not around.any():
         return [0] * channels
     diff = candidate[around].astype(np.int16) - original[around].astype(np.int16)
-    offset = np.rint(np.median(diff, axis=0)).astype(int)
+    # Drift is a small, even shift. A pixel that changed a lot was edited (the
+    # model changed something next to the region), and counting it would turn
+    # the edit's own colour into a cast over the whole region.
+    calm = np.abs(diff[:, :3]).max(axis=1) <= SUBSTANTIAL_DIFF
+    if calm.sum() < max(1, MIN_CALM_SHARE * len(diff)):
+        return [0] * channels
+    offset = np.rint(np.median(diff[calm], axis=0)).astype(int)
     if channels == 4:
         offset[3] = 0
     return [int(v) for v in offset]

@@ -18,7 +18,7 @@ from .core.verification import diff_image
 from .core.verification import verify as verify_images
 from .editor import lock_edit
 from .providers import available_providers, generate_and_lock, get_provider
-from .vision import find_region, get_vision_model, record_judgement
+from .vision import find_region, get_segmenter, get_vision_model, record_judgement, shape_region
 
 app = typer.Typer(
     add_completion=False,
@@ -109,6 +109,49 @@ ProposedMaskOption = typer.Option(
 )
 
 
+ShapeOption = typer.Option(
+    "box",
+    "--shape",
+    help="'box' uses each rectangle as given. 'object' narrows each --bbox (or the "
+    "--auto-region box) to a segmentation model's outline of the object inside it.",
+)
+ShapeGrowOption = typer.Option(
+    3, "--shape-grow", help="With --shape object: widen the outline by this many pixels (inside the box)."
+)
+SegmenterOption = typer.Option("sam2-local", "--segmenter", help="Model for --shape object.")
+RegionOutOption = typer.Option(
+    None, "--region-out", help="Write the region that was actually used as a mask PNG."
+)
+
+
+def _shaped(image: np.ndarray, boxes: list[tuple], grow: int, segmenter: str) -> tuple:
+    """Narrow boxes to object outlines. Exit 4, writing nothing, if no object is found."""
+    region, info = shape_region(image, boxes, get_segmenter(segmenter), grow=grow)
+    if region is None:
+        typer.echo(json.dumps({"shape": info}, indent=2))
+        typer.secho(
+            "no object outline was found in at least one box; nothing was written. "
+            "Adjust the box or use --shape box",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(4)
+    return region, info
+
+
+def _check_shape(shape: str, mask: Path | None, has_boxes: bool) -> bool:
+    if shape not in ("box", "object"):
+        raise _fail(f"--shape must be 'box' or 'object', got {shape!r}")
+    if shape == "object" and (mask is not None or not has_boxes):
+        raise _fail("--shape object works on --bbox or --auto-region boxes, not on --mask")
+    return shape == "object"
+
+
+def _save_region(region: np.ndarray, path: Path | None) -> None:
+    if path is not None:
+        save_png(np.repeat((region.astype(np.uint8) * 255)[..., None], 3, axis=2), path)
+
+
 @app.command()
 def lock(
     original: Path = typer.Argument(..., help="The untouched source image."),
@@ -141,6 +184,10 @@ def lock(
         "verification; exit code 3 if it says no.",
     ),
     vision: str = VisionOption,
+    shape: str = ShapeOption,
+    shape_grow: int = ShapeGrowOption,
+    segmenter: str = SegmenterOption,
+    region_out: Path | None = RegionOutOption,
 ) -> None:
     """Keep CANDIDATE inside the mask and ORIGINAL everywhere else."""
     try:
@@ -152,6 +199,11 @@ def lock(
             raise _fail("--expect-absent needs --expect-text")
         if judge and not instruction.strip():
             raise _fail("--judge needs --instruction (what the edit was meant to do)")
+        shaping = None
+        if _check_shape(shape, mask, bool(bbox)):
+            region, shaping = _shaped(
+                source, [_parse_bbox(t) for t in bbox], shape_grow, segmenter
+            )
         reader = get_reader(ocr) if expect_text is not None else None
         protected = None
         if protect is not None:
@@ -170,7 +222,10 @@ def lock(
             verify_text(result, expect_text, reader, absent=expect_absent)
         if judge:
             record_judgement(result, instruction, get_vision_model(vision))
+        if shaping is not None:
+            result.patch.verification["shape"] = shaping
         result.save(output)
+        _save_region(region, region_out)
         if patch is not None:
             result.save_patch(patch)
         if diff is not None:
@@ -341,6 +396,10 @@ def edit(
         "verification; exit code 3 if it says no.",
     ),
     vision: str = VisionOption,
+    shape: str = ShapeOption,
+    shape_grow: int = ShapeGrowOption,
+    segmenter: str = SegmenterOption,
+    region_out: Path | None = RegionOutOption,
 ) -> None:
     """Have an image model make an edit, then keep it inside the region."""
     try:
@@ -373,6 +432,10 @@ def edit(
             region = mask_ops.from_bbox(image.shape, tuple(found["box"]))
         if region is None:
             raise _fail("give the editable region with --mask, --bbox, --auto-region or --whole-image")
+        shaping = None
+        if _check_shape(shape, mask, bool(bbox) or found is not None):
+            boxes = [tuple(found["box"])] if found is not None else [_parse_bbox(t) for t in bbox]
+            region, shaping = _shaped(image, boxes, shape_grow, segmenter)
         reader = get_reader(ocr) if expect_text is not None else None
         model = get_provider(provider, **_provider_options(option))
         result, candidate = generate_and_lock(
@@ -392,6 +455,9 @@ def edit(
         )
         if found is not None:
             result.patch.verification["auto_region"] = found
+        if shaping is not None:
+            result.patch.verification["shape"] = shaping
+        _save_region(region, region_out)
         if whole_image:
             kept = int((~region).sum())
             result.patch.verification["whole_image"] = {

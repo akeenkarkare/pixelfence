@@ -127,7 +127,8 @@ the PNG at `result_path`, or at `output_path` if you give one.
 A locked edit can be exact and still look pasted in, if the candidate's colours
 drifted. Every lock reports a `seam` estimate (`low`, `medium` or `high`) and
 `warnings` saying what to try. `match_color` (`--match-color` on the CLI)
-measures the drift just outside the region and removes it inside, and
+measures the drift just outside the region and removes it inside (pixels there
+that clearly changed are treated as edits, not drift, and left out), and
 `feather` blends the edge. `min_change` (`--min-change`) keeps only the pixels
 the candidate changed by more than a threshold and restores the rest of the
 region from the original, which removes the faint noise a model adds around
@@ -292,6 +293,44 @@ jobs with the tools it already has. Each use loads the model (about 6 GB of
 video memory, 30 to 40 seconds), so an `edit --auto-region --judge` takes about
 three minutes on the test machine.
 
+## Object-shaped regions
+
+A rectangle around an object also covers what sits next to it. Image models
+often change those neighbours too (asked to make a cup blue, one also painted
+the saucer blue), and the fenced result then shows a blue rectangle on a red
+saucer. `--shape object` narrows each box to the outline of the object in it:
+
+    pixelfence edit photo.png -i "Make the coffee cup blue" --provider qwen-local \
+        --bbox 160,10,425,315 --shape object --resize-candidate -o out.png
+
+It works with `--bbox` and `--auto-region`, on both `edit` and `lock`.
+`--shape-grow` (default 3) widens the outline by a few pixels, and
+`--region-out` writes the region that was used. The report gains a `shape`
+entry with how much of each box was kept.
+
+The outline comes from a local Segment Anything 2.1 model
+(`facebook/sam2.1-hiera-small`, Apache 2.0, about 184 MB) that runs on the CPU
+in about a second. PixelFence never downloads it; fetch it once yourself:
+
+    pip install "pixelfence[segment]"
+    hf download facebook/sam2.1-hiera-small config.json preprocessor_config.json processor_config.json model.safetensors
+
+Shaping only ever removes pixels from the region you gave. Anything the model
+outlines outside your box is discarded, and if it finds no object in a box the
+command stops with exit code 4 and writes nothing, rather than falling back to
+the rectangle.
+
+**What has been tried.** Six edits by the local Qwen model on four small
+photographs, one seed, judged by eye. With rectangles, three looked clean, one
+nearly clean and two showed an obvious pasted rectangle. With object shapes
+from the same model outputs, four look clean, one leaves a faint smudge where
+a removed spoon was, and one is still visibly wrong: asked to remove a model
+shuttle, the model also removed the table under it, so the fenced result has a
+notch in the table where the shuttle's base was. No outline can fix an edit
+the model got wrong. In all twelve results no pixel outside the region
+changed. Every photo came back from the model at a different size and needed
+`--resize-candidate`.
+
 ## Patches
 
 A `.pfpatch` file records one edit: the authorized mask, the pixels that
@@ -371,6 +410,8 @@ PixelFence) show how the two pipelines behave and nothing about a real model.
 - Only text edits can be verified against what was asked for, and only by OCR.
   For other edits there is a vision model's opinion (`--judge`), which is not
   verification and has only been tried on one synthetic poster.
+- Object-shaped regions depend on a segmentation model's outline, which can
+  miss part of an object or include a neighbour. Tested on six photo edits only.
 - Region suggestion (`--auto-region`) returns one box. It does not handle
   requests that need several separate regions, and it can pick the wrong thing.
 - CMYK, 16-bit greyscale, float and multi-frame images are rejected.

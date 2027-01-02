@@ -34,6 +34,13 @@ qwen = [
     "safetensors",
     "huggingface_hub",
 ]
+# Object-shaped regions (--shape object). The model (about 184 MB) is never
+# downloaded automatically.
+segment = [
+    "torch>=2.4",
+    "transformers>=4.56",
+    "huggingface_hub",
+]
 # Text check (--expect-text). Runs locally; the wheel includes its small models.
 ocr = [
     "rapidocr-onnxruntime>=1.4",
